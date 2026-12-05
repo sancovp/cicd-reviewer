@@ -29,6 +29,7 @@ real pull request) → **LIVE** (what every pull request goes through). `●` = 
 |---|---|:-:|:-:|:-:|:-:|
 | the verdict line — every review ends `VERDICT: CLEAN` or `VERDICT: BLOCKING` | [§4](../../DESIGN.md) | ● | ● | ● | ● |
 | a review run checked on GitHub for its posted verdict, retried once | [§4](../../DESIGN.md) | ● | ● | ● | ● |
+| a verdict posted on the tip the run read, never a newer one pushed during the run (pull request 2986: a review reading `53ff783fa4` posted on `1ed42be3d2`) | [§4](../../DESIGN.md) · [§5](../../DESIGN.md) | ● | | | |
 | the merge queue — one merge at a time per repo, verdicts counted only while fresh | [§5](../../DESIGN.md) | ● | ● | ● | ● |
 | the coordinator — orders overlapping ready pull requests, holds contradictions | [§4](../../DESIGN.md) | ● | ● | ● | ● |
 | the sweep — every repo daily: delete merged branches, open missing pull requests, dispatch reviews | [§6](../../DESIGN.md) | ● | ● | ● | ● |
