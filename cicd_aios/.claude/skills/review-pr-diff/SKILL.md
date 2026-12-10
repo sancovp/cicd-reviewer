@@ -48,7 +48,16 @@ review ending in its verdict line is on the pull request. Read everything you ne
 3. **Read what you need.** For any changed line whose correctness depends on code not in the diff, `cat /repo/<file>`
    to see it. Do not judge from the hunk alone when context matters.
 
-4. **Find real findings** per the `review-discipline` rule: correctness → security → broken contracts. Each finding =
+4. **Our patterns first,** per the `our-patterns` rule, in its order: when the change can add or use a pattern, read the
+   design of each project it touches before anything else (a small edit inside existing code needs none); read the
+   whole files it touches and search the codebase for what it builds; name every pattern it adds. For each one we already
+   have a pattern for, with no reason in the design not to use it, the finding is
+   `this is wrong and should be using pattern <NAME> (<its implementation>)` — BLOCKING for the PR's own change, OWED for
+   code that was there before. For each one we have none for, harvest it:
+   `- NEW PATTERN: \`path:line\` — <NAME> — <the thing it is for> — <its implementation, by path>`, which never blocks
+   and enters the library when the pull request merges.
+
+   Then **find real findings** per the `review-discipline` rule: correctness → security → broken contracts. Each finding =
    `path:line` + the concrete failure (input → wrong output/crash). Drop anything you can't trace to an exact symptom.
    Then class each one BLOCKING or OWED, as above. On a new tip, write each finding the last review blocked on again:
    fixed ⇒ a `- FIXED:` line; not fixed ⇒ it stays a `- BLOCKING:` line.

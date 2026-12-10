@@ -86,8 +86,8 @@ def _review_prompt(repo, gh_repo, pr, base, head, prior=None):
     return (
         f"MODE=review. Review pull request #{pr} on {gh_repo}: head `{head}` against base "
         f"`{base}`. The repo is checked out at {repo}. Follow the `review-pr-diff` skill. {_classify(pr, gh_repo)}"
-        f"{since}Read the diff{' (only what changed since that tip)' if prior else ''}, find real "
-        f"correctness/security/contract issues per your review-discipline rule (cite path:line, trace each to an exact symptom, drop vague ones), and post your "
+        f"{since}Read the diff{' (only what changed since that tip)' if prior else ''}, "
+        f"{OUR_PATTERNS}find real correctness/security/contract issues per your review-discipline rule (cite path:line, trace each to an exact symptom, drop vague ones), and post your "
         f"review with `gh pr review {pr} --repo {gh_repo} --comment --body-file <file>`. The review's LAST LINE must be "
         f"exactly `VERDICT: CLEAN` (no BLOCKING finding; OWED findings may sit above it) or `VERDICT: BLOCKING` (at least "
         f"one BLOCKING finding) — the merge queue merges the pull request on CLEAN. "
@@ -95,11 +95,20 @@ def _review_prompt(repo, gh_repo, pr, base, head, prior=None):
     )
 
 
+# Every review checks the change against the library of our patterns (cicd_aios/.claude/rules/our-patterns.md) before
+# anything else; this is the clause both review prompts carry.
+OUR_PATTERNS = ("first follow your our-patterns rule: when the change can add or use a pattern, read the DESIGN.md of "
+                "each project it touches before anything else; name every pattern the change adds; for each, when we already "
+                "have a pattern for that thing and the design states no reason not to use it, the finding is: this is wrong "
+                "and should be using pattern X; when we have none, harvest it as a - NEW PATTERN: line; then ")
+
+
 def _late_review_prompt(gh_repo, pr):
     return (
         f"MODE=review-merged. Pull request #{pr} on {gh_repo} was MERGED while the reviewer's model was down, so nobody "
         f"has reviewed it. Review it now: read its diff with `gh pr diff {pr} --repo {gh_repo}` (the default branch is "
-        f"checked out at /repo for context), and find real correctness/security/contract issues per the `review-pr-diff` "
+        f"checked out at /repo for context), {OUR_PATTERNS}find real correctness/security/contract issues per the "
+        f"`review-pr-diff` "
         f"skill and your review-discipline rule (cite path:line, trace each to an exact symptom, drop vague ones). "
         f"{_classify(pr, gh_repo)}Post "
         f"your review as a comment with `gh pr comment {pr} --repo {gh_repo} --body-file <file>`. Its LAST LINE must be "

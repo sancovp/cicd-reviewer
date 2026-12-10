@@ -31,7 +31,7 @@ import urllib.error
 import urllib.request
 from typing import Callable, List, Optional, Tuple
 
-from sweep import BLOCKING_MARK, OWED_MARK, REVIEW_OWED, VERDICT_BLOCKING, VERDICT_CLEAN, VERDICT_UNREVIEWED, gh, gh_json, gh_lines, verdict_of
+from sweep import BLOCKING_MARK, NEW_PATTERN_MARK, OWED_MARK, REVIEW_OWED, VERDICT_BLOCKING, VERDICT_CLEAN, VERDICT_UNREVIEWED, gh, gh_json, gh_lines, verdict_of
 
 ENDPOINT = "https://api.minimax.io/anthropic/v1/messages"
 MODEL, FALLBACK = "MiniMax-M4", "MiniMax-M3"
@@ -107,7 +107,7 @@ def late_review(comments: List[dict], since: str) -> Tuple[Optional[str], List[s
         v = verdict_of(c.get("body") or "")
         if v in (VERDICT_CLEAN, VERDICT_BLOCKING):
             lines = [l.strip() for l in (c.get("body") or "").splitlines()]
-            return v, [l for l in lines if l.startswith(BLOCKING_MARK) or l.startswith(OWED_MARK)]
+            return v, [l for l in lines if l.startswith((BLOCKING_MARK, OWED_MARK, NEW_PATTERN_MARK))]
     return None, []
 
 
@@ -116,7 +116,8 @@ def late_verdict(comments: List[dict], since: str) -> Optional[str]:
     return late_review(comments, since)[0]
 
 
-def close_late(repo: str, pr: str, since: str, log: Callable[[str], None] = print) -> int:
+def close_late(repo: str, pr: str, since: str, log: Callable[[str], None] = print,
+               harvest: Optional[Callable] = None) -> int:
     comments = gh_lines(["api", f"repos/{repo}/issues/{pr}/comments", "--paginate", "--jq", ".[] | {created_at, body}"])
     v, findings = late_review(comments, since)
     if v is None:
@@ -135,6 +136,18 @@ def close_late(repo: str, pr: str, since: str, log: Callable[[str], None] = prin
             raise
         log(f"#{pr}: {REVIEW_OWED} is already off — an earlier late review landed; nothing opened, nothing changed")
         return 0
+    new = [l for l in findings if l.startswith(NEW_PATTERN_MARK)]
+    findings = [l for l in findings if not l.startswith(NEW_PATTERN_MARK)]
+    if new:
+        # a pull request merged before its review: the patterns its late review names go into the library as one
+        # draft pull request, the same as a reviewed pull request's at its merge (patterns.harvest)
+        if harvest is None:
+            import patterns
+            harvest = patterns.harvest
+        try:
+            harvest(repo, str(pr), "\n".join(new), log=log)
+        except (RuntimeError, ValueError, KeyError) as e:
+            log(f"#{pr}: its new patterns could not be harvested into the library — {e}")
     owed = [l for l in findings if l.startswith(OWED_MARK)]
     if v == VERDICT_BLOCKING or owed:
         # A merged pull request has no session to record what its late review found, so every finding line goes into

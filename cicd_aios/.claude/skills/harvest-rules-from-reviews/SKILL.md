@@ -31,6 +31,11 @@ future review. You propose; the human approves; the pipeline deploys.
    **If nothing recurs, or it is already covered: do NOT invent a rule.** Report plainly
    "no recurring uncovered finding class — no rule this cycle" and end with DONE. An
    invented rule degrades every future review (same law as "no invented review concern").
+   **A pattern is a candidate too:** the same thing built by hand in ≥2 distinct reviews, no pattern of the
+   `our-patterns` rule covering it, and one implementation of it in the default branch that the others should have used.
+   Its candidate file is `pattern-<name>.md`, written in the library's entry shape (the thing it is for · its
+   implementation, by its path · what not using it looks like), ending with the same `## Provenance` section; merged,
+   it is part of the library every review checks against.
 
 4. **Author the candidate** — exactly ONE new file:
    `automation/cicd-reviewer/cicd_aios/.claude/rules/<kebab-name>.md`

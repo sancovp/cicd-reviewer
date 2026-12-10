@@ -57,6 +57,7 @@ class PR:
     verdict_at: Optional[str] = None
     comments: str = ""
     checks: str = "pass"          # pass · pending · failing — the checks the repository's own workflows ran
+    review: str = ""              # the body of the review carrying the verdict on this tip (its NEW PATTERN lines)
 
 
 # ── the pure decisions ─────────────────────────────────────────────────────────────────────────
@@ -168,6 +169,9 @@ def open_prs(repo: str, base: str) -> List[PR]:
         reviews = gh_lines(["api", f"repos/{repo}/pulls/{p.number}/reviews", "--paginate", "--jq",
                             ".[] | {commit_id, submitted_at, body}"])
         p.verdict, p.verdict_at = verdict_on_tip(reviews, p.head)
+        p.review = next((rv.get("body") or "" for rv in sorted(reviews, key=lambda r: r.get("submitted_at") or "",
+                                                                reverse=True)
+                         if rv.get("commit_id") == p.head and verdict_of(rv.get("body") or "")), "")
         p.comments = gh(["api", f"repos/{repo}/issues/{p.number}/comments", "--paginate", "--jq", ".[].body"])
         prs.append(p)
     return prs
@@ -235,6 +239,19 @@ def owe_review(repo: str, p: PR, log: Callable[[str], None]) -> bool:
         return False
 
 
+def harvest_patterns(repo: str, p: PR, log: Callable[[str], None], harvest: Optional[Callable] = None) -> Optional[str]:
+    """a merged pull request's review names the new patterns it adds; they go into the library of our patterns as one
+    draft pull request (`patterns.harvest`). A failure is logged and never stops the queue."""
+    if harvest is None:
+        import patterns
+        harvest = patterns.harvest
+    try:
+        return harvest(repo, str(p.number), p.review, log=log)
+    except (RuntimeError, ValueError, KeyError) as e:
+        log(f"#{p.number}: its new patterns could not be harvested into the library — {e}")
+        return None
+
+
 def comment_once(repo: str, p: PR, marker: str, body: str, dry: bool) -> None:
     if marker in p.comments or dry:
         return
@@ -295,6 +312,8 @@ def run(repo: str, dry: bool = False, log: Callable[[str], None] = print,
                     first = None
             if first:
                 report["merged"].append(first.number)
+                if not dry:
+                    harvest_patterns(repo, first, log)
                 if first.verdict == VERDICT_UNREVIEWED and not dry and owe_review(repo, first, log):
                     report["owed"].append(first.number)
         for p in rereview:

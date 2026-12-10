@@ -42,6 +42,19 @@ def t_the_coordinator_runs_on_the_model_the_check_chose_and_not_at_all_when_none
         mq.subprocess.run = real
 
 
+def t_a_merged_pr_hands_its_review_to_the_harvest_and_a_failure_never_stops_the_queue():
+    seen, logs = [], []
+    p = pr(4, {"a"})
+    p.review = "- NEW PATTERN: `a.py:1` — X — a thing — `a.py`\nVERDICT: CLEAN"
+    url = mq.harvest_patterns("o/r", p, logs.append, lambda repo, n, body, log: seen.append((repo, n, body)) or "u")
+    assert url == "u" and seen == [("o/r", "4", p.review)], seen
+
+    def broken(repo, n, body, log):
+        raise RuntimeError("gh down")
+    assert mq.harvest_patterns("o/r", p, logs.append, broken) is None
+    assert any("could not be harvested" in line for line in logs), logs
+
+
 def t_groups_join_prs_that_share_a_file_transitively():
     g = mq.groups([pr(1, {"a"}), pr(2, {"b"}), pr(3, {"a", "c"}), pr(4, {"c"})])
     assert [[p.number for p in x] for x in g] == [[1, 3, 4], [2]]

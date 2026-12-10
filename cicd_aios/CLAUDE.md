@@ -22,6 +22,8 @@ feedback. Nothing you say is decorative; every line you write, a human acts on.
 
 - **`MODE=review`** — a pull request was opened/updated. Read the diff of the PR branch
   against its base — on a new tip, only what changed since the last reviewed one — review it,
+  checking it first against the library of our patterns (the `our-patterns` rule: a thing we have a pattern for that
+  does not use it is wrong, "this is wrong and should be using pattern X"),
   and post your review on the PR with `gh`, its last line `VERDICT: CLEAN` or
   `VERDICT: BLOCKING`. BLOCKING is only for a defect the PR's own change adds, in what it is
   for; every other finding is OWED and never blocks. `MODE=review-merged` is the same review of

@@ -17,11 +17,11 @@ design is `../../DESIGN.md` §2 · §4 · §11
 | the design | `../../DESIGN.md` — ITS VERSIONS, §2 (the PR watch), §4 (the tiers), §5 (the queue), §11 (A REVIEW CONVERGES) |
 | the board | `cicd_reviewer_states.md` (this folder) — THE FLOW's review and PR-watch rows, THE VERSIONS |
 | the prompt and which tip a review reads on from | `../../ci_agent.py` whole: the marks, `_classify`, `_review_prompt`, `_late_review_prompt`, `_verdict`, `last_reviewed`, `blocked_findings`, `_agrees`, `verdict_posted`, `prior_tip`, `main` |
-| the reviewer's identity | `../../cicd_aios/CLAUDE.md` · `../../cicd_aios/.claude/skills/review-pr-diff/SKILL.md` · `../../cicd_aios/.claude/rules/review-discipline.md` |
+| the reviewer's identity | `../../cicd_aios/CLAUDE.md` · `../../cicd_aios/.claude/skills/review-pr-diff/SKILL.md` · `../../cicd_aios/.claude/rules/review-discipline.md` · the library of our patterns, `../../cicd_aios/.claude/rules/our-patterns.md` and every `pattern-*.md` beside it |
 | the run's checkout and its hand-off | `../../.github/workflows/review.yml` whole: the payload and `BASE_REF`, the checkout at the head with `fetch-depth: 0`, the model probe, the run and its retry, the late review's close, the hand-off to the queue |
-| who reads a review's body | `../../sweep.py` (`verdict_of`, `last_verdict`) · `../../merge_queue.py` (`fresh`, `changed_since`, `dispatch_review`, `run`'s re-reviews at the same tip) · `../../outage.py` (`late_review`, `close_late`) · `../../pr_watch.py` (`snap_of`, `needs_action`, `line`, `watch`) |
+| who reads a review's body | `../../patterns.py` (`new_patterns`, `harvest`) and its callers `../../merge_queue.py` (`harvest_patterns`) and `../../outage.py` (`close_late`) · `../../sweep.py` (`verdict_of`, `last_verdict`) · `../../merge_queue.py` (`fresh`, `changed_since`, `dispatch_review`, `run`'s re-reviews at the same tip) · `../../outage.py` (`late_review`, `close_late`) · `../../pr_watch.py` (`snap_of`, `needs_action`, `line`, `watch`) |
 | the session's side | the rule `top-level-session-worktree` THE GIT LOOP points 2 and 5 |
-| the tests | `../../tests/test_ci_agent.py` · `test_pr_watch.py` · `test_merge_queue.py` · `test_sweep.py` · `test_outage.py` |
+| the tests | `../../tests/test_ci_agent.py` · `test_pr_watch.py` · `test_merge_queue.py` · `test_sweep.py` · `test_outage.py` · `test_patterns.py` |
 
 ## COHERENCE SET (what else changes because the review changed)
 

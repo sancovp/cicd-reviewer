@@ -25,6 +25,7 @@ flowchart TB
     QUEUE["merge-queue.yml → merge_queue.py — one run per repo at a time: ready (CLEAN, or UNREVIEWED with its checks passed; never from the standing or the Pages source branch) · fresh · grouped by shared files · squash at the reviewed tip · an UNREVIEWED merge labelled review-owed"]:::det
     COORD["the COORDINATOR (MODE=coordinate) — overlapping ready PRs: their order, any holds"]:::ai
     SWEEP["sweep.yml → sweep.py — daily, every source repo, every branch but the default, the standing and the Pages source: delete merged branches · park drafts · open missing PRs · dispatch reviews · hand CLEAN PRs to the queue"]:::det
+    LIBRARY["THE LIBRARY OF OUR PATTERNS — the reviewer's rule our-patterns and every pattern-*.md beside it · every review reads it, and grows it: a pattern a change adds that we lack is a NEW PATTERN line, written into the library by patterns.py when the PR merges, as one draft PR on the canonical home"]:::det
     ISSUE["UNMERGED WORK — STUCK · PARKED · REVIEW OWED (an issue on the canonical home; every sweep keeps the oldest open one and closes any other as its duplicate)"]:::det
   end
   GH["GitHub · SEAM: PRs, reviews, merges, the GraphQL comparison"]:::dep
@@ -34,6 +35,8 @@ flowchart TB
   TRIG -->|"dispatch review-pr"| REVIEW
   REVIEW -->|"hand off"| QUEUE
   QUEUE -->|"only when ready PRs overlap"| COORD
+  REVIEW -->|"checks every change against it first; names the patterns we lack"| LIBRARY
+  QUEUE -->|"after each merge: the review's NEW PATTERN lines, as one draft PR (patterns.harvest)"| LIBRARY
   QUEUE -->|"not fresh / after a merge: review again"| REVIEW
   SWEEP -->|"dispatch review-pr, spaced — and the late review of every merged review-owed PR"| REVIEW
   SWEEP -->|"merge-queue"| QUEUE

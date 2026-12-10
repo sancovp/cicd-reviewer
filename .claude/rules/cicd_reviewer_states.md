@@ -45,6 +45,7 @@ real pull request) → **LIVE** (what every pull request goes through). `●` = 
 | a cost meter — reviews and model spend per day | [§13](../../DESIGN.md) | ● | | | |
 | merges never wait on the model — the model's check, the UNREVIEWED mark, the queue merging on its own workflows' checks and labelling `review-owed` | [§2](../../DESIGN.md) · [§5](../../DESIGN.md) | ● | ● | ● | |
 | the reviewer on MiniMax's newest model, the model before it asked once when the newest does not answer, and the run handed the model its check chose | [§11](../../DESIGN.md) · [§3](../../DESIGN.md) | ● | ● | | |
+| the library of our patterns — every review reads the design first, says "this is wrong and should be using pattern X" for a pattern we have, and harvests one we lack into the library as a draft pull request when its PR merges | [§1](../../DESIGN.md) · [§11](../../DESIGN.md) | ● | ● | | |
 | the queue by hand — while Actions starts no job, a session reads each ready pull request, posts its verdict and merges a clean, fresh one `review-owed` | [§5](../../DESIGN.md) | ● | ● | ● | |
 | the Pages source guard — the sweep and the queue keep the branch a repository's GitHub Pages site is built from, as they keep the standing branch | [§6](../../DESIGN.md) · [§8](../../DESIGN.md) | ● | ● | | |
 | the late review — a merged `review-owed` pull request reviewed once the model answers; BLOCKING opens a fix issue | [§4](../../DESIGN.md) · [§6](../../DESIGN.md) | ● | ● | | |
@@ -56,6 +57,20 @@ real pull request) → **LIVE** (what every pull request goes through). `●` = 
 | a review's finding lines and its verdict agree — a CLEAN verdict under a standing BLOCKING line read BLOCKING by every reader, and no result for the reviewer's run | [§11](../../DESIGN.md) | ● | ● | | |
 | the PR watch names a review's OWED findings on every line, MERGED's saying to record them; with `--expect-head` it judges nothing until GitHub shows that tip, exiting PUSHED past it and TIP-UNSEEN after ten polls | [§2](../../DESIGN.md) | ● | ● | | |
 | the work guard before a merge — the publisher's check run on every published unit a pull request touches, a refusal holding it STUCK | [§5](../../DESIGN.md) | ● | | | |
+
+## THE REVIEWS' OWED FINDINGS
+
+A finding the reviewer named OWED on a merged tip moves, as [§11](../../DESIGN.md) states it: **RAISED** (named on the
+merged tip) → **FIXED** (a change answers it) → **MERGED** (that change on the default branch). `●` = reached.
+
+| finding | RAISED | FIXED | MERGED |
+|---|:-:|:-:|:-:|
+| `patterns.py:36` drops a `- NEW PATTERN:` line whose free text holds an em dash, and nothing logs a line seen but not taken (review of #3061) | ● | | |
+| `ci_agent.py:103` names the NEW PATTERN mark without its field shape and holds no constant for it, while `_classify` spells out BLOCKING's and OWED's (review of #3061) | ● | | |
+| `patterns.py:107`'s command line reads only the first 30 reviews and takes the newest, not the one on the merged tip (review of #3061) | ● | | |
+| `DESIGN.md` §5 THE QUEUE BY HAND merges without the harvest, while §11 says the harvest runs when a pull request merges (review of #3061) | ● | | |
+| `CHANGELOG.md`'s two entries on the library contradict each other on what the review did before it (review of #3061) | ● | | |
+| `21-architecture-diagrams.md` draws the queue's harvest into the library but not the late review's, `outage.close_late` → `patterns.harvest` (review of #3061) | ● | | |
 
 ## THE VERSIONS
 

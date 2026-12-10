@@ -42,6 +42,7 @@ VERDICT_BLOCKING = "VERDICT: BLOCKING"
 VERDICT_UNREVIEWED = "VERDICT: UNREVIEWED"   # the model was down at this tip: merged on the automatic checks, reviewed after
 BLOCKING_MARK = "- BLOCKING"                 # a review's finding line that blocks (DESIGN §11); ci_agent's own copy
 OWED_MARK = "- OWED"                         # a review's finding line owed to a project's board, never blocking
+NEW_PATTERN_MARK = "- NEW PATTERN:"          # a review's line naming a pattern the library lacks, never blocking
 REVIEW_OWED = "review-owed"                  # the label on a pull request merged UNREVIEWED, until its late review lands
 REVIEW_SPACING = 180   # seconds between dispatched reviews: the model refuses (429) reviews fired all at once
 

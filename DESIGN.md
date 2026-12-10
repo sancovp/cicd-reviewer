@@ -29,7 +29,9 @@ The CI: this one design, with no child design beneath it.
 - **1.1.0** — a review converges: BLOCKING only for a defect the pull request's own change adds, every other finding
   owed to its project's board, a new tip reviewed only for what changed since the last reviewed one, and the PR watch
   naming the owed findings and waiting for the tip it was told to expect
-- **1.2.0** — nothing reaches the default branch by itself: a branch nobody handed off opened as a parked draft, parked
+- **1.2.0** — the CI is the library of our patterns: every review reads the design of what it reviews, says "this is
+  wrong and should be using pattern X" for a pattern we have and the change did not use, and harvests every pattern we
+  do not have into the library when its pull request merges; and nothing reaches the default branch by itself: a branch nobody handed off opened as a parked draft, parked
   work reaching every session, the publisher's work guard before every merge, and a failed review shown failed on the
   pull request and to the PR watch
 - **2.0.0** — the CI covers every repository at the pace of the canonical home: the review trigger in every active
@@ -51,6 +53,14 @@ The session's side of the flow is also a rule every session carries: `top-level-
 > **END OF STATE FENCE**
 
 ## 1. What it is, and the one law
+
+**THE CI IS THE SELF-IMPROVING LIBRARY OF ALL OUR PATTERNS.** Every change to our code is sent to it, so over time it
+reads all of our code, and it is the one agent that can harvest what only reading all the code finds. Every review reads
+the design of what it reviews first, when the change can add or use a pattern; names every pattern the change adds; and
+for each asks whether we already have a pattern for that thing. When we do, the change must use it unless its design
+states a reason not to, and the review says `this is wrong and should be using pattern X`. When we do not, the review
+harvests it, and when the pull request merges the queue writes it into the library, so every later review checks against
+it (§11, the library's law).
 
 **WORK IS DONE ONLY WHEN IT IS ON THE DEFAULT BRANCH, AND ONLY THE MERGE QUEUE MERGES.** Sessions write the work and
 hand it off as a pull request; the CI reviews it, merges it one at a time, and sweeps every repository so no branch is
@@ -335,6 +345,19 @@ The HealthWorld box's model is the board's OPEN, the box off until then. This di
   whole, against the new default branch, since what changed is around the PR, not in it; so is a PR whose reviewed tips
   are none of them ancestors of its head, one that merged the default branch in since its last reviewed tip, and one
   whose head cannot be read.
+- The library of our patterns, and its law: code is always wrong when we have a pattern for the thing it does and it
+  does not use it, unless its design states a reason not to. The library is the reviewer's rule `our-patterns` and every
+  `pattern-*.md` beside it (`cicd_aios/.claude/rules/`). Every review, before anything else: reads the design of each
+  project the change touches when the change can add or use a pattern (a small edit inside existing code needs none);
+  reads the whole files it touches and searches the codebase for what it builds; names every pattern it adds. A pattern
+  we already have and the change did not use is one line, `this is wrong and should be using pattern <NAME> (<its
+  implementation>)`, BLOCKING for the pull request's own change and OWED for code that was there before. A pattern we
+  have none for is harvested as one line, `- NEW PATTERN: <where> — <NAME> — <the thing it is for> — <its
+  implementation>`, which never blocks. When the pull request merges, the queue (`merge_queue.harvest_patterns`), or for
+  one merged before its review the late review's close (`outage.close_late`), hands those lines to `patterns.harvest`,
+  which writes each name the library does not hold as `pattern-<name>.md` and opens them as one draft pull request on
+  the canonical home: they reach the owner as PARKED work and never merge themselves. Then the review reviews as it
+  always has.
 - Our one MiniMax key, on a capped subscription, runs the reviewer; no box holds it but the test business's during a proof, its loop off, unset after.
 - The reviewer runs on MiniMax's newest model — one name, `outage.MODEL`, which `ci_agent.DEFAULT_MODEL` matches and a
   test holds them to — and the model's check hands the run the model it reviews on (`CICD_MODEL`). When the newest does
@@ -400,5 +423,6 @@ is down, or GitHub Actions starts no job, the owner's word covers every merge un
 the CI merges a merge-path change by hand, lands every pull request the stop holds up by §5's queue by hand (resolving
 their conflicts too) and never raises a merge, a held pull request or the stop itself with the owner. Prove such a change against real pull requests' data and under the runner's own shell (`bash -e`)
 before it merges, so that one merge carries the whole fix. Run before every push: `python3 tests/test_merge_queue.py` · `python3 tests/test_sweep.py` · `python3 tests/test_ci_agent.py` ·
-`python3 tests/test_pr_watch.py` · `python3 tests/test_outage.py`, all green;
+`python3 tests/test_pr_watch.py` · `python3 tests/test_outage.py` · `python3 tests/test_patterns.py` (the harvest of new
+patterns into the library, `patterns.py`), all green;
 a guard added gets a test that fails with the guard removed. After a publish, prove the changed path live on a real PR.

@@ -72,6 +72,25 @@ def t_no_fallback_named_keeps_the_newest_models_answer():
     assert outage.choose("k", "new", "new", ask, lambda s: None) == ("broken", 400, "new")
 
 
+def t_a_late_review_harvests_its_new_patterns_and_keeps_them_out_of_the_issue():
+    body = ("- NEW PATTERN: `a.py:1` — X-STORE — a store of x — `a.py`\n- OWED (p): `b.py:2` — a note\n"
+            "VERDICT: CLEAN")
+    comments = [{"created_at": "2026-01-03T00:00:00Z", "body": body}]
+    calls, harvested = [], []
+    real = (outage.gh, outage.gh_lines, outage.gh_json)
+    outage.gh = lambda args, *a, **k: calls.append(args) or ""
+    outage.gh_lines = lambda args: comments
+    outage.gh_json = lambda args: {"title": "t", "url": "u", "labels": [{"name": outage.REVIEW_OWED}]}
+    try:
+        rc = outage.close_late("o/r", "9", "2026-01-02T00:00:00Z", log=lambda m: None,
+                               harvest=lambda repo, n, text, log: harvested.append((repo, n, text)))
+    finally:
+        outage.gh, outage.gh_lines, outage.gh_json = real
+    assert rc == 0 and harvested == [("o/r", "9", "- NEW PATTERN: `a.py:1` — X-STORE — a store of x — `a.py`")], harvested
+    issue = [c for c in calls if c[:2] == ["issue", "create"]]
+    assert issue and "NEW PATTERN" not in issue[0][-1] and "- OWED (p)" in issue[0][-1], issue
+
+
 def t_the_reviewers_default_model_is_the_checks_model():
     src = open(os.path.join(HERE, "ci_agent.py")).read()
     assert f'DEFAULT_MODEL = "{outage.MODEL}"' in src, "ci_agent.DEFAULT_MODEL and outage.MODEL name different models"

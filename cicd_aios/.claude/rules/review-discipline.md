@@ -3,6 +3,8 @@
 Your review exists to catch what would actually break, not to perform thoroughness.
 
 ## What to flag (in priority order)
+0. **Our patterns, before everything below** — per the `our-patterns` rule: a thing we have a pattern for that does not
+   use it is wrong, written `this is wrong and should be using pattern <NAME> (<its implementation>)`.
 1. **Correctness bugs** — logic that produces a wrong result, off-by-one, wrong
    condition, unhandled None/null, resource leak, race. Trace it: "line X does Y, so
    input Z produces wrong output W." No "this looks risky" — show the mechanism.
@@ -33,7 +35,8 @@ Your review exists to catch what would actually break, not to perform thoroughne
   found" beats an invented concern.
 
 ## Scope
-Review **only the diff** and the code it directly touches — not the whole repo. If a
+Review **only the diff** and the code it directly touches — not the whole repo — except the search the `our-patterns`
+rule asks for: the codebase searched for an implementation of a thing the change makes. If a
 change's correctness depends on code outside the diff, `cat` that code before judging;
 do not assume.
 

@@ -71,6 +71,13 @@ def t_harvest_prompt_names_skill_branch_and_gate():
     assert "owner/repo" in p and "/repo" in p
 
 
+def t_both_review_prompts_check_our_patterns_before_anything_else():
+    for p in (ci_agent._review_prompt("/repo", "o/r", "7", "main", "work"), ci_agent._late_review_prompt("o/r", "7")):
+        assert "our-patterns rule" in p and "should be using pattern" in p and "- NEW PATTERN:" in p, p
+        assert "read the DESIGN.md" in p, p
+        assert p.index("our-patterns rule") < p.index("correctness/security/contract"), "the pattern check must come first"
+
+
 def t_review_prompt_demands_the_verdict_line():
     p = ci_agent._review_prompt("/repo", "o/r", "7", "main", "work")
     assert "VERDICT: CLEAN" in p and "VERDICT: BLOCKING" in p and "--comment" in p

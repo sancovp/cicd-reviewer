@@ -12,5 +12,7 @@ repository. `cicd_aios/` is the reviewer agent's own AIOS (its identity, rules a
 Canon: [`DESIGN.md`](DESIGN.md) · the board [`.claude/rules/cicd_reviewer_states.md`](.claude/rules/cicd_reviewer_states.md)
 (its `## OPEN` table waits on *USER*) · the stack [`.claude/rules/21-architecture-diagrams.md`](.claude/rules/21-architecture-diagrams.md)
 · history `CHANGELOG.md`. Edit here, never in the public repo. Tests: `python3 tests/test_merge_queue.py` ·
-`python3 tests/test_sweep.py` · `python3 tests/test_ci_agent.py` · `python3 tests/test_pr_watch.py` · `python3 tests/test_outage.py`. A session waits on its
+`python3 tests/test_sweep.py` · `python3 tests/test_ci_agent.py` · `python3 tests/test_pr_watch.py` · `python3 tests/test_outage.py` ·
+`python3 tests/test_patterns.py`. The CI is the self-improving library of our patterns (`patterns.py`, the reviewer's rule
+`our-patterns`; DESIGN §1 · §11). A session waits on its
 pull request with `pr_watch.py` (DESIGN §2), never a loop of its own.
