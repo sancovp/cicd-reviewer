@@ -7,7 +7,8 @@ AIOS's .claude/rules + .claude/skills into the system prompt. The repo under rev
 checked out at /repo (its own git repo); the agent operates on it via bash `-C /repo`.
 
 Pattern mirrors integration/observatory-sdna/container/grug_agent.py (BaseHeavenAgent +
-UnifiedChat + History, tools=[BashTool], provider=ANTHROPIC, model=MiniMax-M3). MiniMax
+UnifiedChat + History, tools=[BashTool], provider=ANTHROPIC, model=CICD_MODEL — the model the model's check chose,
+`DEFAULT_MODEL` when none is named; the run's log names the one it used). MiniMax
 is auto-selected by unified_chat.py when model starts with "minimax" (needs MINIMAX_API_KEY).
 
 Env:
@@ -195,6 +196,11 @@ def _coordinate_prompt(gh_repo, prs_json):
     )
 
 
+# The model a run uses when the workflow names none (the coordinator, the harvest); a review is handed the one the
+# model's check chose (`outage.choose`). The same name as `outage.MODEL`, which `tests/test_outage.py` holds them to.
+DEFAULT_MODEL = "MiniMax-M4"
+
+
 def build_agent():
     from heaven_base import BaseHeavenAgent, HeavenAgentConfig, UnifiedChat, ProviderEnum
     from heaven_base.memory.history import History
@@ -205,7 +211,7 @@ def build_agent():
         system_prompt=BASE_SYSTEM_PROMPT,
         tools=[BashTool],
         provider=ProviderEnum.ANTHROPIC,
-        model=os.environ.get("CICD_MODEL", "MiniMax-M3"),
+        model=os.environ.get("CICD_MODEL") or DEFAULT_MODEL,
         temperature=0.3,
         max_tokens=8000,
         use_uni_api=False,
@@ -375,7 +381,7 @@ def main():
         sys.exit(f"FATAL: MODE must be 'review', 'review-merged', 'pr', 'harvest' or 'coordinate', got {mode!r}")
 
     log.info("mode=%s repo=%s gh_repo=%s model=%s cwd=%s",
-             mode, repo, gh_repo, os.environ.get("CICD_MODEL", "MiniMax-M3"), os.getcwd())
+             mode, repo, gh_repo, os.environ.get("CICD_MODEL") or DEFAULT_MODEL, os.getcwd())
     from datetime import datetime, timezone
     started = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     agent = build_agent()

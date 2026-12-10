@@ -72,7 +72,8 @@ and reading several changes together (the coordinator).
  PR opened READY by the session ───────────────────────────────────────────── one review
         │                     (a DRAFT is parked or in progress: nothing fires, ever)
         ▼
- first: is the model answering? (one one-token question, three tries a minute apart — outage.py)
+ first: is the model answering? (one one-token question to the newest model, three tries a minute apart, then one to
+        │         the model before it, whose answer up reviews this tip on it — outage.py)
         ├─ no ──▶ VERDICT: UNREVIEWED on the tip, posted without the model ──▶ the merge queue, which merges it once every
         │         own-workflow check passed and labels it `review-owed` ──▶ the sweep sends it to the reviewer, merged, once the
         │         model answers ──▶ its late review: CLEAN takes the label off · BLOCKING opens a "Fix owed" issue
@@ -137,7 +138,7 @@ queue by hand.
 | a PR opened ready, marked ready, reopened, or pushed to while ready — never a draft, never `om-is-the-base` | `cicd-review-on-pr.yml` (the canonical home — private, billed, ~1 min: the SkillTree structure gate, then a dispatch) → `review.yml` (here) | one review | yes, one review |
 | a review finishes | `review.yml` hands off → `merge-queue.yml` (here) | the merge queue | only if PRs overlap (the coordinator) |
 | daily, 07:17 UTC | `sweep.yml` (here) | the sweep over every source repo, and the late reviews owed | only in the reviews it dispatches, ≤10 a run, 3 min apart |
-| the model refuses (429 · 5xx · no answer · 401/403), three tries a minute apart | `review.yml`'s first step (`outage.py probe`) | `VERDICT: UNREVIEWED` posted on the tip, the queue handed it | no — one one-token question |
+| the newest model refuses (429 · 5xx · no answer · 401/403), three tries a minute apart, and the model before it refuses once more | `review.yml`'s first step (`outage.py probe`) | `VERDICT: UNREVIEWED` posted on the tip, the queue handed it | no — one-token questions only |
 | the default branch moves | the absorber's job file on the OM daemon's calendar, every fifteen minutes, on our own machine (`scalable-publishing/DESIGN.md` §1) — not a GitHub workflow | publishing — not the CI | no |
 | a push to the default branch touching `application/lamai-saas`'s code — not only its documents (its `.md` files, `.claude/`, `records/`, `docs/`), its `workspace/` or its `vec/chain/` | the canonical home's `deploy-lamai-on-main.yml` | LAMAI's deploy (path-gated; a run that fails keeps one open issue, `LAMAI DEPLOY FAILED`, until one succeeds; `application/lamai-saas` DESIGN §4) — not the CI | no |
 
@@ -335,6 +336,11 @@ The HealthWorld box's model is the board's OPEN, the box off until then. This di
   are none of them ancestors of its head, one that merged the default branch in since its last reviewed tip, and one
   whose head cannot be read.
 - Our one MiniMax key, on a capped subscription, runs the reviewer; no box holds it but the test business's during a proof, its loop off, unset after.
+- The reviewer runs on MiniMax's newest model — one name, `outage.MODEL`, which `ci_agent.DEFAULT_MODEL` matches and a
+  test holds them to — and the model's check hands the run the model it reviews on (`CICD_MODEL`). When the newest does
+  not answer up, the model before it (`outage.FALLBACK`) is asked once, and an answer up reviews the tip on it, the switch
+  named in the run's log: a plan that cannot call the newest model, or the newest down alone, is never an outage. Only
+  when neither answers is the tip UNREVIEWED, by the newest model's own answer.
 - Nothing fires on a draft or on the standing branch.
 - A GitHub Pages source branch is the live site: never merged, never deleted.
 - The model never does what git's API can do.

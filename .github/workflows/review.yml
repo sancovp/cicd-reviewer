@@ -144,25 +144,28 @@ jobs:
           fi
           echo "Model credential present."
 
-      # MERGES NEVER WAIT ON THE MODEL (DESIGN.md §2): one one-token question, three tries a minute apart. Down ⇒ an open
-      # pull request's tip is marked VERDICT: UNREVIEWED (the queue merges it on its automatic checks and labels it
-      # review-owed); a late review waits for the next sweep. Broken (an answer that is no outage) ⇒ the run fails loudly.
+      # MERGES NEVER WAIT ON THE MODEL (DESIGN.md §2): one-token questions — the newest model three times a minute apart,
+      # the one before it once — and every mode runs on the model this check chose. Down ⇒ an open pull request's tip is
+      # marked VERDICT: UNREVIEWED (the queue merges it on its automatic checks and labels it review-owed); a late review
+      # waits for the next sweep; any other mode does not run. Broken (an answer that is no outage) ⇒ the run fails loudly.
       - name: Is the model answering?
         id: model
-        if: steps.live.outputs.skip != 'true' && steps.job.outputs.mode == 'review'
+        if: steps.live.outputs.skip != 'true'
         env:
           MINIMAX_API_KEY: ${{ secrets.MINIMAX_API_KEY }}
         run: |
           set +e   # the step's shell is `bash -e`: the check's own exit code (10 = down) must not end the step
           OUT=$(python3 ci/outage.py probe); RC=$?
           echo "$OUT"
-          echo "state=${OUT%% *}" >> "$GITHUB_OUTPUT"
-          echo "code=${OUT##* }" >> "$GITHUB_OUTPUT"
+          read -r STATE CODE MODEL <<< "$OUT"
+          echo "state=$STATE" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "model=$MODEL" >> "$GITHUB_OUTPUT"
           [ "$RC" -eq 1 ] && { echo "::error::the model's answer is no outage ($OUT) — fix the reviewer's setting"; exit 1; }
           exit 0
 
       - name: Mark the tip UNREVIEWED (the model is down)
-        if: steps.live.outputs.skip != 'true' && steps.model.outputs.state == 'down' && steps.live.outputs.late != 'true'
+        if: steps.live.outputs.skip != 'true' && steps.model.outputs.state == 'down' && steps.live.outputs.late != 'true' && steps.job.outputs.mode == 'review'
         env:
           GH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
           REPO: ${{ steps.job.outputs.repo }}
@@ -199,6 +202,7 @@ jobs:
           MINIMAX_API_KEY: ${{ secrets.MINIMAX_API_KEY }}
           RUN_GITHUB_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
           MODE: ${{ steps.live.outputs.late == 'true' && 'review-merged' || steps.job.outputs.mode }}
+          CICD_MODEL: ${{ steps.model.outputs.model }}
           TARGET_REPO: ${{ steps.job.outputs.repo }}
           PR_NUMBER: ${{ steps.job.outputs.pr }}
           BASE_REF: ${{ steps.job.outputs.base }}
@@ -212,6 +216,7 @@ jobs:
           for attempt in 1 2; do
           docker run --rm \
             -e MODE \
+            -e CICD_MODEL \
             -e MINIMAX_API_KEY \
             -e GITHUB_TOKEN="$RUN_GITHUB_TOKEN" \
             -e GITHUB_REPOSITORY="$TARGET_REPO" \

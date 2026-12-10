@@ -2,7 +2,8 @@
 """WHEN THE REVIEWER'S MODEL IS DOWN — merges never wait on it (DESIGN.md §2 · §4). Deterministic: no model call but
 the one-token question that asks whether the model answers.
 
-  python3 outage.py probe                                  prints up · down <code> · broken <code>   (exit 0 · 10 · 1)
+  python3 outage.py probe                                  prints <state> <code> <model>, state up · down · broken
+                                                           (exit 0 · 10 · 1), model the one the review runs on
   python3 outage.py mark-unreviewed <repo> <pr> <code>     the UNREVIEWED verdict on the pull request's tip
   python3 outage.py close-late <repo> <pr> <since>         after a late review: BLOCKING opens a "Fix owed" issue, OWED
                                                            findings alone an "Owed findings" issue, each holding the
@@ -12,7 +13,13 @@ the one-token question that asks whether the model answers.
 DOWN is what the model's own answer says: 429 (the plan spent, or a burst), a 5xx, no answer at all (0), or a key it
 refuses (401 · 403) — asked three times a minute apart, so a passing burst is not an outage. Any other answer (a 400 for
 a model name it does not know) is BROKEN: the run fails loudly and nothing is marked, since a wrong setting is not an
-outage and must not let every pull request through unread.
+outage and must not let every pull request through unread — unless the model before it answers up, which shows the key
+can review on it: a newest model the key's plan cannot call is not a wrong setting of the reviewer's.
+
+THE MODEL is the newest MiniMax model (`MODEL`, or `CICD_MODEL` when set). When it does not answer up, the one before it
+(`FALLBACK`, or `CICD_FALLBACK_MODEL`) is asked once: a key whose plan cannot call the newest model, or a newest model
+that is down alone, then reviews on the one before it, said in a warning, instead of every tip passing UNREVIEWED or
+every run failing. Only when neither answers is the newest model's own answer the verdict.
 """
 from __future__ import annotations
 
@@ -27,6 +34,7 @@ from typing import Callable, List, Optional, Tuple
 from sweep import BLOCKING_MARK, OWED_MARK, REVIEW_OWED, VERDICT_BLOCKING, VERDICT_CLEAN, VERDICT_UNREVIEWED, gh, gh_json, gh_lines, verdict_of
 
 ENDPOINT = "https://api.minimax.io/anthropic/v1/messages"
+MODEL, FALLBACK = "MiniMax-M4", "MiniMax-M3"
 TRIES, APART = 3, 60
 
 
@@ -66,8 +74,21 @@ def probe(key: str, model: str, asker: Callable[[str, str], int] = ask,
     return "down", code
 
 
+def choose(key: str, model: str, fallback: str, asker: Callable[[str, str], int] = ask,
+           sleep: Callable[[float], None] = time.sleep) -> Tuple[str, int, str]:
+    """the model the review runs on: the newest while it answers; else the one before it, asked once, when it does"""
+    state, code = probe(key, model, asker, sleep)
+    if state == "up" or not fallback or fallback == model:
+        return state, code, model
+    fstate, fcode = probe(key, fallback, asker, sleep, tries=1)
+    if fstate == "up":
+        return "up", fcode, fallback
+    return state, code, model
+
+
 def unreviewed_body(code: int) -> str:
-    return (f"The reviewer's model did not answer (HTTP {code}, asked {TRIES} times a minute apart), so this tip was not "
+    return (f"The reviewer's model did not answer (HTTP {code}; the newest asked {TRIES} times a minute apart, the one "
+            "before it once), so this tip was not "
             "reviewed. The merge queue merges it once its automatic checks pass and labels it `review-owed`; the "
             "reviewer reads it after it merges, and a defect it finds opens a \"Fix owed\" issue "
             f"(automation/cicd-reviewer/DESIGN.md §2).\n\n{VERDICT_UNREVIEWED}")
@@ -156,8 +177,12 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(__doc__)
         return 2
     if a[0] == "probe":
-        state, code = probe(os.environ.get("MINIMAX_API_KEY", ""), os.environ.get("CICD_MODEL", "MiniMax-M3"))
-        print(state if state == "up" else f"{state} {code}")
+        model = os.environ.get("CICD_MODEL") or MODEL
+        state, code, used = choose(os.environ.get("MINIMAX_API_KEY", ""), model,
+                                   os.environ.get("CICD_FALLBACK_MODEL") or FALLBACK)
+        if used != model:
+            print(f"::warning::{model} did not answer up; this run reviews on {used}", file=sys.stderr)
+        print(f"{state} {code} {used}")
         return {"up": 0, "down": 10, "broken": 1}[state]
     if a[0] == "mark-unreviewed" and len(a) == 4:
         mark_unreviewed(a[1], a[2], int(a[3]))

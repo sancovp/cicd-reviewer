@@ -46,6 +46,37 @@ def t_a_wrong_setting_fails_at_once_and_is_never_an_outage():
     assert outage.probe("k", "m", ask, slept.append) == ("broken", 400) and len(asked) == 1 and slept == []
 
 
+def t_the_newest_model_is_used_while_it_answers_and_the_one_before_is_never_asked():
+    seen = []
+    ask = lambda key, model: seen.append(model) or 200
+    assert outage.choose("k", "new", "old", ask, lambda s: None) == ("up", 200, "new") and seen == ["new"]
+
+
+def t_a_newest_model_the_key_cannot_call_falls_back_to_the_one_before_it():
+    seen = []
+    ask = lambda key, model: seen.append(model) or (400 if model == "new" else 200)
+    assert outage.choose("k", "new", "old", ask, lambda s: None) == ("up", 200, "old")
+    assert seen == ["new", "old"]
+
+
+def t_the_one_before_is_asked_once_and_an_outage_of_both_is_the_newest_models_answer():
+    seen, slept = [], []
+    ask = lambda key, model: seen.append(model) or 429
+    assert outage.choose("k", "new", "old", ask, slept.append) == ("down", 429, "new")
+    assert seen == ["new", "new", "new", "old"] and slept == [outage.APART, outage.APART]
+
+
+def t_no_fallback_named_keeps_the_newest_models_answer():
+    ask = lambda key, model: 400
+    assert outage.choose("k", "new", "", ask, lambda s: None) == ("broken", 400, "new")
+    assert outage.choose("k", "new", "new", ask, lambda s: None) == ("broken", 400, "new")
+
+
+def t_the_reviewers_default_model_is_the_checks_model():
+    src = open(os.path.join(HERE, "ci_agent.py")).read()
+    assert f'DEFAULT_MODEL = "{outage.MODEL}"' in src, "ci_agent.DEFAULT_MODEL and outage.MODEL name different models"
+
+
 def t_the_mark_is_a_verdict_the_queue_and_the_sweep_read():
     body = outage.unreviewed_body(429)
     assert sweep.verdict_of(body) == sweep.VERDICT_UNREVIEWED and "HTTP 429" in body

@@ -185,13 +185,22 @@ def changed_since(repo: str, base: str, since: str) -> Optional[Set[str]]:
 
 # ── the coordinator (the one model call) ───────────────────────────────────────────────────────
 
-def coordinate_with_reviewer(repo: str, group: List[PR], log: Callable[[str], None]) -> Optional[dict]:
-    """Run the reviewer image in MODE=coordinate over this group; its answer is the JSON it writes to /out."""
+def coordinate_with_reviewer(repo: str, group: List[PR], log: Callable[[str], None],
+                             chooser: Optional[Callable[[], tuple]] = None) -> Optional[dict]:
+    """Run the reviewer image in MODE=coordinate over this group, on the model the model's check chose
+    (`outage.choose`); its answer is the JSON it writes to /out. No model answering: no run, oldest first."""
+    if chooser is None:
+        import outage
+        chooser = lambda: outage.choose(os.environ.get("MINIMAX_API_KEY", ""), outage.MODEL, outage.FALLBACK)
+    state, code, model = chooser()
+    if state != "up":
+        log(f"  the coordinator's model did not answer ({state} {code}) — oldest first, nothing held")
+        return None
     owner = repo.split("/")[0]
     out = tempfile.mkdtemp()
     os.chmod(out, 0o777)
     payload = json.dumps([{"number": p.number, "title": p.title, "files": sorted(p.files)} for p in group])
-    cmd = ["docker", "run", "--rm", "-e", "MODE=coordinate", "-e", "MINIMAX_API_KEY", "-e", f"GITHUB_TOKEN={os.environ.get('GH_TOKEN', '')}",
+    cmd = ["docker", "run", "--rm", "-e", "MODE=coordinate", "-e", f"CICD_MODEL={model}", "-e", "MINIMAX_API_KEY", "-e", f"GITHUB_TOKEN={os.environ.get('GH_TOKEN', '')}",
            "-e", f"GITHUB_REPOSITORY={repo}", "-e", f"COORD_INPUT={payload}", "-v", f"{out}:/out",
            f"ghcr.io/{owner}/cicd-reviewer:latest"]
     r = subprocess.run(cmd, capture_output=True, text=True)

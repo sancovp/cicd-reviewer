@@ -24,6 +24,24 @@ def pr(n, files, created="2026-01-0%d", head=None, **kw):
               set(files), kw.get("verdict", sweep.VERDICT_CLEAN), kw.get("verdict_at", "2026-01-10T00:00:00Z"), kw.get("comments", ""))
 
 
+def t_the_coordinator_runs_on_the_model_the_check_chose_and_not_at_all_when_none_answers():
+    calls, logs = [], []
+    real = mq.subprocess.run
+
+    class Done:
+        returncode = 0
+
+    mq.subprocess.run = lambda cmd, **kw: calls.append(cmd) or Done()
+    try:
+        assert mq.coordinate_with_reviewer("o/r", [pr(1, {"a"})], logs.append, lambda: ("up", 200, "MiniMax-M3")) is None
+        assert len(calls) == 1 and "CICD_MODEL=MiniMax-M3" in calls[0], calls
+        assert mq.coordinate_with_reviewer("o/r", [pr(1, {"a"})], logs.append, lambda: ("down", 429, "MiniMax-M4")) is None
+        assert len(calls) == 1, "the coordinator ran with no model answering"
+        assert any("did not answer" in line for line in logs), logs
+    finally:
+        mq.subprocess.run = real
+
+
 def t_groups_join_prs_that_share_a_file_transitively():
     g = mq.groups([pr(1, {"a"}), pr(2, {"b"}), pr(3, {"a", "c"}), pr(4, {"c"})])
     assert [[p.number for p in x] for x in g] == [[1, 3, 4], [2]]
