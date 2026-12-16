@@ -72,6 +72,8 @@ merged tip) → **FIXED** (a change answers it) → **MERGED** (that change on t
 | `DESIGN.md` §5 THE QUEUE BY HAND merges without the harvest, while §11 says the harvest runs when a pull request merges (review of #3061) | ● | | |
 | `CHANGELOG.md`'s two entries on the library contradict each other on what the review did before it (review of #3061) | ● | | |
 | `21-architecture-diagrams.md` draws the queue's harvest into the library but not the late review's, `outage.close_late` → `patterns.harvest` (review of #3061) | ● | | |
+| `ci_agent.py:88` and the `review-pr-diff` skill say a `still:` quote "not at this tip" makes no result, while `carried_unchecked` refuses one more than three lines from the cited line (review of #3200) | ● | | |
+| `ci_agent.py:276`'s `carried_unchecked` reads only the new review's BLOCKING lines, so a finding the last review blocked on, dropped with no FIXED or `still:` line, counts as a result (review of #3200) | ● | | |
 
 ## THE VERSIONS
 
