@@ -79,6 +79,35 @@ def t_a_review_with_no_new_pattern_reads_nothing():
     assert calls == []
 
 
+def t_a_thing_whose_words_hold_the_separator_is_read_whole_and_an_unread_line_named():
+    # the review of #3061: a `- NEW PATTERN:` line whose free text held an em dash was dropped, and nothing said so
+    body = "- NEW PATTERN: `a/f.py:4` — BAZ-POOL — a pool of bazzes — one per worker — `a/f.py`\nVERDICT: CLEAN"
+    assert patterns.new_patterns(body) == [{"where": "`a/f.py:4`", "name": "BAZ-POOL",
+                                            "thing": "a pool of bazzes — one per worker", "impl": "`a/f.py`"}]
+    assert patterns.unread_patterns(REVIEW) == ["- NEW PATTERN: malformed line with no parts"]
+    said = []
+    ask, _calls = fake()
+    patterns.harvest("o/r", "7", REVIEW, ask=ask, log=said.append, home="o/home")
+    assert any("cannot be read" in s and "malformed line" in s for s in said), said
+
+
+def t_the_harvest_reads_the_review_on_the_merged_tip_from_every_page():
+    # the review of #3061: the command line read the first 30 reviews and took the newest, whatever tip it was on
+    calls = []
+
+    def ask(args):
+        calls.append(args)
+        if args[:2] == ["pr", "view"]:
+            return "tip\n"
+        rows = [{"commit_id": "old", "submitted_at": "2026-01-03T00:00:00Z", "body": "on an old tip"},
+                {"commit_id": "tip", "submitted_at": "2026-01-01T00:00:00Z", "body": "first on the tip"},
+                {"commit_id": "tip", "submitted_at": "2026-01-02T00:00:00Z", "body": "newest on the tip"}]
+        return "\n".join(json.dumps(r) for r in rows)
+    assert patterns.merged_review_body("o/r", "7", ask) == "newest on the tip"
+    assert any("--paginate" in c for c in calls), calls
+    assert patterns.merged_review_body("o/r", "7", lambda a: "" if a[:2] == ["pr", "view"] else "") == ""
+
+
 def run_all():
     tests = [v for k, v in sorted(globals().items()) if k.startswith("t_")]
     passed = 0

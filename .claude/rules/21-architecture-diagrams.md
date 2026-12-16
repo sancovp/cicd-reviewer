@@ -37,6 +37,7 @@ flowchart TB
   QUEUE -->|"only when ready PRs overlap"| COORD
   REVIEW -->|"checks every change against it first; names the patterns we lack"| LIBRARY
   QUEUE -->|"after each merge: the review's NEW PATTERN lines, as one draft PR (patterns.harvest)"| LIBRARY
+  REVIEW -->|"a late review closed on a merged PR: its NEW PATTERN lines, as one draft PR (outage.close_late → patterns.harvest)"| LIBRARY
   QUEUE -->|"not fresh / after a merge: review again"| REVIEW
   SWEEP -->|"dispatch review-pr, spaced — and the late review of every merged review-owed PR"| REVIEW
   SWEEP -->|"merge-queue"| QUEUE

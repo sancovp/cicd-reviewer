@@ -18,24 +18,34 @@ import re
 import sys
 from typing import Callable, Dict, List, Optional
 
-from sweep import NEW_PATTERN_MARK, gh, gh_json
+from sweep import NEW_PATTERN_MARK, gh
 
 HOME = "sancovp/sanctuary-revolution-alpha"
 LIBRARY = "automation/cicd-reviewer/cicd_aios/.claude/rules"
 LAW = "our-patterns.md"
 
 
+def _parsed(line: str) -> Optional[Dict[str, str]]:
+    """one `- NEW PATTERN:` line read as where · name · the thing it is for · its implementation: the first part where,
+    the second the name, the last the implementation, and everything between the thing, so a thing whose own words hold
+    the separator is read whole; None when fewer than four parts, or an empty one, stand"""
+    parts = [p.strip() for p in line[len(NEW_PATTERN_MARK):].split(" — ")]
+    if len(parts) < 4:
+        return None
+    where, name, impl, thing = parts[0], parts[1], parts[-1], " — ".join(parts[2:-1])
+    return dict(where=where, name=name, thing=thing, impl=impl) if all((where, name, thing, impl)) else None
+
+
 def new_patterns(body: str) -> List[Dict[str, str]]:
     """every well-formed `- NEW PATTERN:` line of a review: where · name · the thing it is for · its implementation"""
-    out = []
-    for line in (body or "").splitlines():
-        line = line.strip()
-        if not line.startswith(NEW_PATTERN_MARK):
-            continue
-        parts = [p.strip() for p in line[len(NEW_PATTERN_MARK):].split(" — ")]
-        if len(parts) == 4 and all(parts):
-            out.append(dict(zip(("where", "name", "thing", "impl"), parts)))
-    return out
+    lines = (line.strip() for line in (body or "").splitlines())
+    return [p for p in (_parsed(line) for line in lines if line.startswith(NEW_PATTERN_MARK)) if p]
+
+
+def unread_patterns(body: str) -> List[str]:
+    """every `- NEW PATTERN:` line of a review that cannot be read, so the harvest names it rather than drop it"""
+    lines = (line.strip() for line in (body or "").splitlines())
+    return [line for line in lines if line.startswith(NEW_PATTERN_MARK) and _parsed(line) is None]
 
 
 def slug(name: str) -> str:
@@ -70,6 +80,8 @@ def gh_strings_via(ask: Callable, args: List[str]) -> List[str]:
 def harvest(repo: str, pr: str, body: str, ask: Callable = gh, log: Callable[[str], None] = print,
             home: str = HOME) -> Optional[str]:
     """the merged pull request's new patterns, written into the library as one draft pull request; its URL, or None"""
+    for line in unread_patterns(body):
+        log(f"{repo}#{pr}: a NEW PATTERN line that cannot be read, not harvested — {line}")
     found = new_patterns(body)
     if not found:
         return None
@@ -101,12 +113,19 @@ def harvest(repo: str, pr: str, body: str, ask: Callable = gh, log: Callable[[st
     return url
 
 
+def merged_review_body(repo: str, pr: str, ask: Callable = gh) -> str:
+    """the body of the newest review on the pull request's merged tip, every page of its reviews read; "" when none"""
+    head = ask(["pr", "view", str(pr), "--repo", repo, "--json", "headRefOid", "-q", ".headRefOid"]).strip()
+    lines = ask(["api", f"repos/{repo}/pulls/{pr}/reviews", "--paginate", "--jq",
+                 ".[] | {commit_id, submitted_at, body}"]).splitlines()
+    on_tip = [r for r in (json.loads(l) for l in lines if l.strip()) if head and r.get("commit_id") == head]
+    return (sorted(on_tip, key=lambda r: r.get("submitted_at") or "")[-1:] or [{}])[0].get("body") or ""
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     a = list(sys.argv[1:] if argv is None else argv)
     if len(a) == 3 and a[0] == "harvest":
-        reviews = gh_json(["api", f"repos/{a[1]}/pulls/{a[2]}/reviews"]) or []
-        body = (sorted(reviews, key=lambda r: r.get("submitted_at") or "")[-1:] or [{}])[0].get("body") or ""
-        harvest(a[1], a[2], body)
+        harvest(a[1], a[2], merged_review_body(a[1], a[2]))
         return 0
     print(__doc__)
     return 2

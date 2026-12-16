@@ -66,14 +66,16 @@ merged tip) → **FIXED** (a change answers it) → **MERGED** (that change on t
 
 | finding | RAISED | FIXED | MERGED |
 |---|:-:|:-:|:-:|
-| `patterns.py:36` drops a `- NEW PATTERN:` line whose free text holds an em dash, and nothing logs a line seen but not taken (review of #3061) | ● | | |
+| `patterns.py:36` drops a `- NEW PATTERN:` line whose free text holds an em dash, and nothing logs a line seen but not taken (review of #3061) | ● | ● | ● |
 | `ci_agent.py:103` names the NEW PATTERN mark without its field shape and holds no constant for it, while `_classify` spells out BLOCKING's and OWED's (review of #3061) | ● | | |
-| `patterns.py:107`'s command line reads only the first 30 reviews and takes the newest, not the one on the merged tip (review of #3061) | ● | | |
+| `patterns.py:107`'s command line reads only the first 30 reviews and takes the newest, not the one on the merged tip (review of #3061) | ● | ● | ● |
 | `DESIGN.md` §5 THE QUEUE BY HAND merges without the harvest, while §11 says the harvest runs when a pull request merges (review of #3061) | ● | | |
-| `CHANGELOG.md`'s two entries on the library contradict each other on what the review did before it (review of #3061) | ● | | |
-| `21-architecture-diagrams.md` draws the queue's harvest into the library but not the late review's, `outage.close_late` → `patterns.harvest` (review of #3061) | ● | | |
+| `CHANGELOG.md`'s two entries on the library contradict each other on what the review did before it (review of #3061) | ● | ● | ● |
+| `21-architecture-diagrams.md` draws the queue's harvest into the library but not the late review's, `outage.close_late` → `patterns.harvest` (review of #3061) | ● | ● | ● |
 | `ci_agent.py:88` and the `review-pr-diff` skill say a `still:` quote "not at this tip" makes no result, while `carried_unchecked` refuses one more than three lines from the cited line (review of #3200) | ● | | |
 | `ci_agent.py:276`'s `carried_unchecked` reads only the new review's BLOCKING lines, so a finding the last review blocked on, dropped with no FIXED or `still:` line, counts as a result (review of #3200) | ● | | |
+| `CHANGELOG.md:578`'s entry naming its files leaves out `21-architecture-diagrams.md`, whose edge the same commit adds (review of #3201) | ● | | |
+| `22-seq-the-review.md:22`'s row of a review's readers names neither `unread_patterns` nor `merged_review_body` (review of #3201) | ● | | |
 
 ## THE VERSIONS
 
