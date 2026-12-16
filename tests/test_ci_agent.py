@@ -222,6 +222,40 @@ def t_a_review_whose_findings_disagree_with_its_verdict_is_no_result():
                                                                                               verdict="VERDICT: BLOCKING"))
 
 
+def t_a_finding_carried_to_a_new_tip_is_checked_there_or_the_review_is_no_result():
+    # #3196: the review of a new tip restated the last tip's BLOCKING lines word for word, quoting code the tip had
+    # replaced, and the queue held the pull request on a verdict its tip did not earn
+    prior = dict(_rv("a", 1, "x\n- BLOCKING: `f.py:2` — crash on []\n- OWED (base/x): `g.py:2` — old\nVERDICT: BLOCKING"),
+                 verdict="VERDICT: BLOCKING")
+    tip = {"f.py": ["def f(xs):", "    return xs[0]", ""]}
+    read = tip.get
+    cu = ci_agent.carried_unchecked
+    copied = "y\n- BLOCKING: `f.py:2` — crash on []\nVERDICT: BLOCKING"
+    still = "y\n- BLOCKING: `f.py:2` — still: `return xs[0]` — crash on []\nVERDICT: BLOCKING"
+    gone = "y\n- BLOCKING: `f.py:2` — still: `return xs[-1]` — crash on []\nVERDICT: BLOCKING"
+    fixed = "y\n- FIXED: `f.py:2` — guarded\nVERDICT: CLEAN"
+    assert cu(copied, prior, read) and "copied unchecked" in cu(copied, prior, read)[0]
+    assert cu(still, prior, read) == []
+    assert cu(gone, prior, read) and "not at this tip" in cu(gone, prior, read)[0]
+    assert cu(fixed, prior, read) == [] and cu(copied, None, read) == []
+    assert cu(copied, dict(prior, verdict="VERDICT: CLEAN"), read) == []          # a CLEAN review blocked on nothing
+    # a quoted line is looked for within three lines of the one cited, and in a file the tip does not hold nowhere
+    assert cu("- BLOCKING: `f.py:5` — still: `return xs[0]` — x\nVERDICT: BLOCKING", prior, read) == []
+    assert cu("- BLOCKING: `h.py:1` — still: `return xs[0]` — x\nVERDICT: BLOCKING", prior, read)
+    vp = ci_agent.verdict_posted
+    on = lambda body: [{"commit_id": "t", "submitted_at": "2026-01-02T00:00:00Z", "body": body}]
+    check = lambda body: cu(body, prior, read)
+    assert not vp(on(copied), "t", "2026-01-01T00:00:00Z", check)
+    assert not vp(on(gone), "t", "2026-01-01T00:00:00Z", check)
+    assert vp(on(still), "t", "2026-01-01T00:00:00Z", check) and vp(on(fixed), "t", "2026-01-01T00:00:00Z", check)
+    assert vp(on(copied), "t", "2026-01-01T00:00:00Z")                              # with no prior, nothing carried
+    p = ci_agent._review_prompt("/repo", "o/r", "7", "main", "w", prior)
+    assert ci_agent.STILL_MARK in p and "copied word for word" in p and "at this tip" in p
+    src = open(_CI_AGENT).read()
+    assert "if not result_exists(mode, text, gh_repo, started, prior, repo):" in src
+    assert "return _review_landed(gh_repo, os.environ.get(\"PR_NUMBER\", \"\"), started, prior, repo)" in src
+
+
 def run_all():
     tests = [v for k, v in sorted(globals().items()) if k.startswith("t_")]
     passed = 0

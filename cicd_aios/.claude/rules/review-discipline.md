@@ -24,7 +24,9 @@ Your review exists to catch what would actually break, not to perform thoroughne
   description, the board rows it moves).
 - **OWED** for every other real finding — there before the PR, in a part it only touches in passing, a wording, a note —
   named to the folder of the project it belongs to. It never blocks; the session records it on that project's board.
-- On a new tip, judge only what changed since the last reviewed tip, and the findings that review blocked on.
+- On a new tip, judge only what changed since the last reviewed tip, and the findings that review blocked on, each
+  checked in the file at this tip: fixed is a `- FIXED:` line; still there is a `- BLOCKING:` line written again, quoting
+  the cited line as it reads at this tip after `still:` — never a line copied from the last review.
 
 ## How to write each finding
 - **Cite `path:line`** (relative to the repo root) so it's clickable.

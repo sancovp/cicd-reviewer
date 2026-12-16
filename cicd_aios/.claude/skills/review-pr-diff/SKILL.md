@@ -59,8 +59,11 @@ review ending in its verdict line is on the pull request. Read everything you ne
 
    Then **find real findings** per the `review-discipline` rule: correctness → security → broken contracts. Each finding =
    `path:line` + the concrete failure (input → wrong output/crash). Drop anything you can't trace to an exact symptom.
-   Then class each one BLOCKING or OWED, as above. On a new tip, write each finding the last review blocked on again:
-   fixed ⇒ a `- FIXED:` line; not fixed ⇒ it stays a `- BLOCKING:` line.
+   Then class each one BLOCKING or OWED, as above. On a new tip, check each finding the last review blocked on by
+   reading the file it cites at this tip: fixed ⇒ a `- FIXED:` line; not fixed ⇒ a `- BLOCKING:` line written again at
+   this tip, its `path:line` where the defect stands now and the cited line quoted as it reads there, after `still:`.
+   Never copy a line from the last review: a BLOCKING line word for word the same as one it blocked on, or one whose
+   quoted line is not at this tip, makes your review no result, and your run is tried again.
 
 5. **Post the review** with `gh` — MODE=review on the PR, MODE=review-merged as a comment on the merged PR:
    ```
@@ -73,6 +76,7 @@ review ending in its verdict line is on the pull request. Read everything you ne
    - BLOCKING: `path:line` — <failure>
    - OWED (<the folder of the project it belongs to>): `path:line` — <finding>
    - FIXED: `path:line` — <what fixed it>          # only on a new tip, for a finding the last review blocked on
+   - BLOCKING: `path:line` — still: `<the cited line as it reads at this tip>` — <failure>   # on a new tip, one it still holds
    ```
    Never write the BLOCKING mark on a finding that is fixed or owed: a `- BLOCKING:` line under `VERDICT: CLEAN` is read
    as BLOCKING by every reader, and your run counts it as no result. If there is nothing: one line, "No issues found."

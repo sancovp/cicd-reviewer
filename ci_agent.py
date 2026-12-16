@@ -26,6 +26,7 @@ Env:
 import asyncio
 import logging
 import os
+import re
 import sys
 
 # THE AGENT RUNS IN HEAVEN'S AGENT MODE — one conversation, ITERATIONS rounds of at most ROUND_STEPS tool calls each,
@@ -54,6 +55,7 @@ BASE_SYSTEM_PROMPT = (
 BLOCKING_MARK = "- BLOCKING"
 OWED_MARK = "- OWED"
 FIXED_MARK = "- FIXED"   # a finding the last review blocked on, fixed since: never written with the BLOCKING mark
+STILL_MARK = "still:"    # a finding the last review blocked on and this tip keeps: the cited line as it reads at this tip
 # the findings an earlier review blocked on, carried into the review of the next tip, are cut to this many characters
 PRIOR_FINDINGS_MAX = 6000
 
@@ -80,8 +82,11 @@ def _review_prompt(repo, gh_repo, pr, base, head, prior=None):
             f"changed since that tip: `git -C {repo} diff {prior['commit_id']} HEAD` — no merge of the default branch "
             f"came in since it, so every line of that diff is the pull request's own. Do not review the rest of the pull "
             f"request again: a defect you see outside what changed is OWED, never BLOCKING. Check every finding that "
-            f"review blocked on: fixed ⇒ one line `{FIXED_MARK}: <path:line> — <what fixed it>`; not fixed ⇒ it stays a "
-            f"{BLOCKING_MARK} line. The findings it blocked on:\n{blocked_findings(prior)}\n"
+            f"review blocked on, reading the file it cites at this tip: fixed ⇒ one line `{FIXED_MARK}: <path:line> — "
+            f"<what fixed it>`; not fixed ⇒ one line `{BLOCKING_MARK}: <path:line> — {STILL_MARK} `<the cited line as it "
+            f"reads at this tip>` — <failure>`, its path and line where the defect stands now. A line copied word for "
+            f"word from that review, or one whose quoted line is not at this tip, makes the review no result. The "
+            f"findings it blocked on:\n{blocked_findings(prior)}\n"
         )
     return (
         f"MODE=review. Review pull request #{pr} on {gh_repo}: head `{head}` against base "
@@ -256,14 +261,45 @@ def _agrees(body):
     return lines[-1] == "VERDICT: BLOCKING" or not any(l.startswith(BLOCKING_MARK) for l in lines)
 
 
-def verdict_posted(reviews, head_sha, since_iso):
+_CARRIED = re.compile(r"^- BLOCKING:\s*`?([^`\s:]+):(\d+)(?:-(\d+))?`?\s*—\s*" + re.escape(STILL_MARK) + r"\s*`([^`]+)`")
+
+
+def carried_unchecked(body, prior, read_lines):
+    """Each BLOCKING line of this review that carries a finding of the review it reads on from without checking it at
+    this tip: one word for word a BLOCKING line that review blocked on, and one saying its cited line `still` reads a
+    quoted text that the file at this tip (`read_lines(path)`, its lines or None) holds nowhere within three lines of
+    the line cited. A review of a first tip, or after a CLEAN one, carries nothing."""
+    if not prior or prior.get("verdict") != "VERDICT: BLOCKING":
+        return []
+    blocked = {l.strip() for l in (prior.get("body") or "").splitlines() if l.strip().startswith(BLOCKING_MARK)}
+    out = []
+    for line in (l.strip() for l in (body or "").splitlines()):
+        if not line.startswith(BLOCKING_MARK):
+            continue
+        if line in blocked:
+            out.append(f"copied unchecked from the last review: {line}")
+            continue
+        m = _CARRIED.match(line)
+        if m:
+            lines = read_lines(m.group(1)) or []
+            lo, hi = int(m.group(2)), int(m.group(3) or m.group(2))
+            if not any(m.group(4).strip() in x for x in lines[max(0, lo - 4):hi + 3]):
+                out.append(f"its quoted line is not at this tip: {line}")
+    return out
+
+
+def verdict_posted(reviews, head_sha, since_iso, unchecked=None):
     """True when a review on exactly this tip, posted since the run began, ends in a verdict line that its finding lines
-    agree with. The deliverable is checked on GitHub, never inferred from the agent's last words; a review whose lines
-    disagree is no result, and the run is tried again."""
+    agree with, and carries no finding of the last review unchecked (`unchecked(body)`, its lines, `carried_unchecked`).
+    The deliverable is checked on GitHub, never inferred from the agent's last words; a review whose lines disagree, or
+    that restates a finding without checking it at this tip, is no result, and the run is tried again."""
     for rv in reviews or []:
         if rv.get("commit_id") != head_sha or (rv.get("submitted_at") or "") < since_iso:
             continue
-        if _agrees(rv.get("body")):
+        stale = unchecked(rv.get("body")) if unchecked else []
+        for line in stale:
+            log.error("the review carries a finding unchecked — %s", line)
+        if _agrees(rv.get("body")) and not stale:
             return True
     return False
 
@@ -282,8 +318,18 @@ def _reviews(gh_repo, pr):
     return [json.loads(l) for l in out.splitlines() if l.strip()]
 
 
-def _review_landed(gh_repo, pr, since_iso):
-    return verdict_posted(_reviews(gh_repo, pr), _head(gh_repo, pr), since_iso)
+def _read_lines(repo, path):
+    """The lines of a file of the checked-out tip, or None where it holds none."""
+    try:
+        with open(os.path.join(repo, path), encoding="utf-8", errors="replace") as f:
+            return f.read().splitlines()
+    except OSError:
+        return None
+
+
+def _review_landed(gh_repo, pr, since_iso, prior=None, repo="/repo"):
+    return verdict_posted(_reviews(gh_repo, pr), _head(gh_repo, pr), since_iso,
+                          lambda body: carried_unchecked(body, prior, lambda path: _read_lines(repo, path)))
 
 
 def _git(repo, *args):
@@ -345,11 +391,12 @@ def _pr_opened(gh_repo, head) -> bool:
     return out not in ("", "0")
 
 
-def result_exists(mode, text, gh_repo, started) -> bool:
+def result_exists(mode, text, gh_repo, started, prior=None, repo="/repo") -> bool:
     """Whether the mode's RESULT is real — checked in the world, never read off the agent's last words (except the
-    harvest, whose result may rightly be nothing)."""
+    harvest, whose result may rightly be nothing). A review of a new tip is read against the review it read on from
+    (`prior`), at the tip checked out in `repo`."""
     if mode == "review":
-        return _review_landed(gh_repo, os.environ.get("PR_NUMBER", ""), started)
+        return _review_landed(gh_repo, os.environ.get("PR_NUMBER", ""), started, prior, repo)
     if mode == "review-merged":
         return _late_review_landed(gh_repo, os.environ.get("PR_NUMBER", ""), started)
     if mode == "coordinate":
@@ -371,6 +418,7 @@ def main():
     if not os.environ.get("MINIMAX_API_KEY"):
         sys.exit("FATAL: MINIMAX_API_KEY is not set — the review agent has no model credential.")
 
+    prior = None
     if mode == "review":
         pr = os.environ.get("PR_NUMBER", "")
         prior = prior_tip(repo, gh_repo, pr, os.environ.get("BASE_REF", "") or "main")
@@ -399,7 +447,7 @@ def main():
     text = extract_text(result)
     print("=== CICD Reviewer output ===")
     print(text)
-    if not result_exists(mode, text, gh_repo, started):
+    if not result_exists(mode, text, gh_repo, started, prior, repo):
         # THE RESULT IS CHECKED IN THE WORLD — a verdict on the PR, the decision file, the opened PR — never read off
         # the agent's last words. Missing ⇒ the run failed, and the workflow tries once more.
         log.error("the run ended without its result — incomplete")

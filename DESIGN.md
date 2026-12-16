@@ -337,7 +337,12 @@ The HealthWorld box's model is the board's OPEN, the box off until then. This di
   findings reach an issue instead (§4), since a merged PR has no session watching it. Every finding is one line of the
   review — `- BLOCKING: …`, `- OWED (<project>): …`, and on a new tip `- FIXED: …` for one it blocked on before — and the
   lines and the verdict agree: a CLEAN verdict under a standing BLOCKING line is read BLOCKING by every reader
-  (`sweep.verdict_of`), and the reviewer's run counts such a review as no result and runs again. A review of a new tip
+  (`sweep.verdict_of`), and the reviewer's run counts such a review as no result and runs again. A finding the last
+  review blocked on is checked at the new tip, never carried: one the tip still holds is written again,
+  `- BLOCKING: <path:line> — still: <the cited line as it reads at this tip> — …`, and the run counts as no result a
+  BLOCKING line word for word one the last review blocked on, or one whose quoted line the file at this tip holds nowhere
+  within three lines of the line cited (`ci_agent.carried_unchecked`), so the queue never holds a pull request on a
+  verdict its tip does not earn. A review of a new tip
   reads only what changed since the last reviewed tip, together with the findings that review blocked on, so a fix opens
   no fresh review of the whole PR (`ci_agent.prior_tip`: the newest verdict on another tip that is an ancestor of this
   one and has the same merge base with the default branch, so `git diff <tip> HEAD` holds the PR's own change and nothing

@@ -4,7 +4,7 @@
 
 TRIGGER:[the reviewer's prompt, skill or rule changes (`ci_agent._classify` · `_review_prompt` · `_late_review_prompt`,
 the `review-pr-diff` skill, the `review-discipline` rule) · the shape of a review's body changes (a finding line, the
-verdict line) · `last_reviewed` · `prior_tip` · `blocked_findings` change · a reader of a review changes
+verdict line) · `last_reviewed` · `prior_tip` · `blocked_findings` · `carried_unchecked` change · a reader of a review changes
 (`sweep.verdict_of` and `last_verdict`, `merge_queue`'s freshness and `dispatch_review`, `outage.late_review` and
 `close_late`, `pr_watch.snap_of` and `needs_action`) · a way a review gets dispatched is added or changed · the checkout
 the reviewer runs in changes (`.github/workflows/review.yml`)] · a PROCEDURE flow: every stage runs every time · its
@@ -16,7 +16,7 @@ design is `../../DESIGN.md` §2 · §4 · §11
 |---|---|
 | the design | `../../DESIGN.md` — ITS VERSIONS, §2 (the PR watch), §4 (the tiers), §5 (the queue), §11 (A REVIEW CONVERGES) |
 | the board | `cicd_reviewer_states.md` (this folder) — THE FLOW's review and PR-watch rows, THE VERSIONS |
-| the prompt and which tip a review reads on from | `../../ci_agent.py` whole: the marks, `_classify`, `_review_prompt`, `_late_review_prompt`, `_verdict`, `last_reviewed`, `blocked_findings`, `_agrees`, `verdict_posted`, `prior_tip`, `main` |
+| the prompt and which tip a review reads on from | `../../ci_agent.py` whole: the marks, `_classify`, `_review_prompt`, `_late_review_prompt`, `_verdict`, `last_reviewed`, `blocked_findings`, `_agrees`, `carried_unchecked`, `verdict_posted`, `_review_landed`, `result_exists`, `prior_tip`, `main` |
 | the reviewer's identity | `../../cicd_aios/CLAUDE.md` · `../../cicd_aios/.claude/skills/review-pr-diff/SKILL.md` · `../../cicd_aios/.claude/rules/review-discipline.md` · the library of our patterns, `../../cicd_aios/.claude/rules/our-patterns.md` and every `pattern-*.md` beside it |
 | the run's checkout and its hand-off | `../../.github/workflows/review.yml` whole: the payload and `BASE_REF`, the checkout at the head with `fetch-depth: 0`, the model probe, the run and its retry, the late review's close, the hand-off to the queue |
 | who reads a review's body | `../../patterns.py` (`new_patterns`, `harvest`) and its callers `../../merge_queue.py` (`harvest_patterns`) and `../../outage.py` (`close_late`) · `../../sweep.py` (`verdict_of`, `last_verdict`) · `../../merge_queue.py` (`fresh`, `changed_since`, `dispatch_review`, `run`'s re-reviews at the same tip) · `../../outage.py` (`late_review`, `close_late`) · `../../pr_watch.py` (`snap_of`, `needs_action`, `line`, `watch`) |
@@ -47,10 +47,13 @@ design is `../../DESIGN.md` §2 · §4 · §11
    carries a verdict (UNREVIEWED included), a pull request with no usable reviewed tip, one that merged the default
    branch in since, and one whose head cannot be read are read whole.
 3. Every finding is one line: `- BLOCKING:` when the pull request's own change adds it or makes it worse in what the pull
-   request is for, `- OWED (<project folder>):` for every other, `- FIXED:` on a new tip for one blocked on before. The
+   request is for, `- OWED (<project folder>):` for every other, `- FIXED:` on a new tip for one blocked on before, and
+   one the new tip still holds written again, `- BLOCKING: <path:line> — still: <the cited line at this tip> — …`. The
    last line is `VERDICT: BLOCKING` when a BLOCKING line stands, else `VERDICT: CLEAN`.
 4. The run's result is checked on GitHub: a review on the exact tip, posted since the run began, its lines agreeing with
-   its verdict; anything else is no result, and the run tries once more.
+   its verdict, and no finding of the last review carried unchecked — no BLOCKING line word for word one it blocked on,
+   no `still:` quote the file at this tip lacks (`carried_unchecked`); anything else is no result, and the run tries once
+   more.
 5. The queue merges a fresh CLEAN verdict; the sweep reads the verdict; the late review posts the same lines as a comment
    on a merged pull request, and `close_late` opens Fix owed (BLOCKING) or Owed findings (OWED alone) holding them.
 6. The PR watch exits BLOCKING on a BLOCKING tip, names the tip's OWED count on every line, and on MERGED says to record
