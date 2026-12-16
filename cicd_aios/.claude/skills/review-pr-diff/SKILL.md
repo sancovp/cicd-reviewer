@@ -62,8 +62,9 @@ review ending in its verdict line is on the pull request. Read everything you ne
    Then class each one BLOCKING or OWED, as above. On a new tip, check each finding the last review blocked on by
    reading the file it cites at this tip: fixed ⇒ a `- FIXED:` line; not fixed ⇒ a `- BLOCKING:` line written again at
    this tip, its `path:line` where the defect stands now and the cited line quoted as it reads there, after `still:`.
-   Never copy a line from the last review: a BLOCKING line word for word the same as one it blocked on, or one whose
-   quoted line is not at this tip, makes your review no result, and your run is tried again.
+   Never copy a line from the last review: a BLOCKING line word for word the same as one it blocked on, one whose
+   quoted line the file at this tip holds nowhere within three lines of the line cited, or a finding the last review
+   blocked on left out, neither FIXED nor written again, makes your review no result, and your run is tried again.
 
 5. **Post the review** with `gh` — MODE=review on the PR, MODE=review-merged as a comment on the merged PR:
    ```

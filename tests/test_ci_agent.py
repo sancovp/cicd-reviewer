@@ -222,6 +222,17 @@ def t_a_review_whose_findings_disagree_with_its_verdict_is_no_result():
                                                                                               verdict="VERDICT: BLOCKING"))
 
 
+def t_the_new_pattern_line_is_one_mark_with_its_field_shape_in_every_prompt():
+    # the review of #3061: the NEW PATTERN mark named without its field shape and held by no constant here
+    spec = importlib.util.spec_from_file_location("sweep", os.path.join(os.path.dirname(_CI_AGENT), "sweep.py"))
+    sweep = importlib.util.module_from_spec(spec)
+    sys.modules["sweep"] = sweep
+    spec.loader.exec_module(sweep)
+    assert ci_agent.NEW_PATTERN_MARK == sweep.NEW_PATTERN_MARK
+    for p in (ci_agent._review_prompt("/repo", "o/r", "7", "main", "w"), ci_agent._late_review_prompt("o/r", "7")):
+        assert "- NEW PATTERN: <where> — <NAME> — <the thing it is for> — <its implementation>" in p, p
+
+
 def t_a_finding_carried_to_a_new_tip_is_checked_there_or_the_review_is_no_result():
     # #3196: the review of a new tip restated the last tip's BLOCKING lines word for word, quoting code the tip had
     # replaced, and the queue held the pull request on a verdict its tip did not earn
@@ -251,6 +262,27 @@ def t_a_finding_carried_to_a_new_tip_is_checked_there_or_the_review_is_no_result
     assert vp(on(copied), "t", "2026-01-01T00:00:00Z")                              # with no prior, nothing carried
     p = ci_agent._review_prompt("/repo", "o/r", "7", "main", "w", prior)
     assert ci_agent.STILL_MARK in p and "copied word for word" in p and "at this tip" in p
+    assert "within three lines of the line cited" in p and "left out, neither FIXED nor written again" in p
+    # the review of #3200: a finding the last review blocked on, dropped with no FIXED and no `still:` line, was a result
+    dropped = "y\n- OWED (base/x): `g.py:2` — old\nVERDICT: CLEAN"
+    assert cu(dropped, prior, read) and "left out" in cu(dropped, prior, read)[0], cu(dropped, prior, read)
+    assert not vp(on(dropped), "t", "2026-01-01T00:00:00Z", check)
+    moved = "y\n- BLOCKING: `f.py:3` — still: `return xs[0]` — crash on []\nVERDICT: BLOCKING"
+    assert cu(moved, prior, read) == []                       # the same file, its line moved: checked, not left out
+    # the review of #3202: a finding dropped while another line names its file, one moved to another file, and the
+    # findings the prompt never showed
+    two = dict(_rv("a", 1, "x\n- BLOCKING: `f.py:1` — a\n- BLOCKING: `f.py:2` — b\nVERDICT: BLOCKING"),
+               verdict="VERDICT: BLOCKING")
+    assert cu("y\n- FIXED: `f.py:1` — a fixed\nVERDICT: CLEAN", two, read), "one of two answered, one left out"
+    assert cu("y\n- FIXED: `f.py:1` — a fixed\n- FIXED: `f.py:2` — b fixed\nVERDICT: CLEAN", two, read) == []
+    elsewhere = "y\n- BLOCKING: `g.py:9` — still: `return xs[0]` — crash on []\nVERDICT: BLOCKING"
+    assert cu(elsewhere, prior, {"g.py": ["", "", "", "", "", "", "", "", "    return xs[0]"]}.get) == []
+    many = dict(_rv("a", 1, "x\n" + "\n".join(f"- BLOCKING: `f.py:{i}` — " + "w" * 300 for i in range(1, 31))
+                    + "\nVERDICT: BLOCKING"), verdict="VERDICT: BLOCKING")
+    seen = [l for l in ci_agent.blocked_findings(many).splitlines() if l.startswith(ci_agent.BLOCKING_MARK)]
+    assert 0 < len(seen) < 30
+    answers = "\n".join(f"- FIXED: `f.py:{i}` — done" for i in range(1, len(seen) + 1))
+    assert cu("y\n" + answers + "\nVERDICT: CLEAN", many, read) == [], "only the findings shown are asked for"
     src = open(_CI_AGENT).read()
     assert "if not result_exists(mode, text, gh_repo, started, prior, repo):" in src
     assert "return _review_landed(gh_repo, os.environ.get(\"PR_NUMBER\", \"\"), started, prior, repo)" in src

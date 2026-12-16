@@ -217,7 +217,9 @@ channel the sweep and the queue read; an issue comment is invisible to them) —
 each with its reason. A CLEAN one that is fresh merges as a squash at that tip
 (`gh pr merge <n> --squash --match-head-commit <sha>`, alone in its call), its branch then deleted in a call of its own
 (`gh api -X DELETE repos/<owner>/<repo>/git/refs/heads/<branch>`; the harness refuses `--delete-branch` on the merge),
-and is labelled `review-owed`, so the reviewer reads it once jobs start again; ready pull requests sharing files go
+and is labelled `review-owed`, so the reviewer reads it once jobs start again, and its late review's close harvests
+the NEW PATTERN lines that review names into the library (§11), as the queue harvests after its own merges; ready pull
+requests sharing files go
 oldest first, each next one read again against the new default branch. A BLOCKING one gets its reason, and a CONFLICT one
 comment; the session that owns it fixes it or merges the default branch in, and when that session has ended, the
 session holding the CI does. The session's own pull request goes the same way, its verdict and its label included; one
@@ -340,9 +342,10 @@ The HealthWorld box's model is the board's OPEN, the box off until then. This di
   (`sweep.verdict_of`), and the reviewer's run counts such a review as no result and runs again. A finding the last
   review blocked on is checked at the new tip, never carried: one the tip still holds is written again,
   `- BLOCKING: <path:line> — still: <the cited line as it reads at this tip> — …`, and the run counts as no result a
-  BLOCKING line word for word one the last review blocked on, or one whose quoted line the file at this tip holds nowhere
-  within three lines of the line cited (`ci_agent.carried_unchecked`), so the queue never holds a pull request on a
-  verdict its tip does not earn. A review of a new tip
+  BLOCKING line word for word one the last review blocked on, one whose quoted line the file at this tip holds nowhere
+  within three lines of the line cited, or a review answering fewer of the findings the last review blocked on, as its prompt showed them, than it
+  was shown, each answer a FIXED line or a BLOCKING line written again with `still:` (`ci_agent.carried_unchecked`), so
+  the reviewer's run never takes as its result a verdict its tip does not earn, and tries again. A review of a new tip
   reads only what changed since the last reviewed tip, together with the findings that review blocked on, so a fix opens
   no fresh review of the whole PR (`ci_agent.prior_tip`: the newest verdict on another tip that is an ancestor of this
   one and has the same merge base with the default branch, so `git diff <tip> HEAD` holds the PR's own change and nothing
@@ -358,8 +361,9 @@ The HealthWorld box's model is the board's OPEN, the box off until then. This di
   we already have and the change did not use is one line, `this is wrong and should be using pattern <NAME> (<its
   implementation>)`, BLOCKING for the pull request's own change and OWED for code that was there before. A pattern we
   have none for is harvested as one line, `- NEW PATTERN: <where> — <NAME> — <the thing it is for> — <its
-  implementation>`, which never blocks. When the pull request merges, the queue (`merge_queue.harvest_patterns`), or for
-  one merged before its review the late review's close (`outage.close_late`), hands those lines to `patterns.harvest`,
+  implementation>`, which never blocks. When the pull request merges, the queue (`merge_queue.harvest_patterns`), or for one merged before its review — the
+  queue by hand's merges among them, each `review-owed` (§5) — the late review's close (`outage.close_late`), hands
+  those lines to `patterns.harvest`,
   which writes each name the library does not hold as `pattern-<name>.md` and opens them as one draft pull request on
   the canonical home: they reach the owner as PARKED work and never merge themselves. Then the review reviews as it
   always has.

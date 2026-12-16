@@ -19,7 +19,7 @@ design is `../../DESIGN.md` §2 · §4 · §11
 | the prompt and which tip a review reads on from | `../../ci_agent.py` whole: the marks, `_classify`, `_review_prompt`, `_late_review_prompt`, `_verdict`, `last_reviewed`, `blocked_findings`, `_agrees`, `carried_unchecked`, `verdict_posted`, `_review_landed`, `result_exists`, `prior_tip`, `main` |
 | the reviewer's identity | `../../cicd_aios/CLAUDE.md` · `../../cicd_aios/.claude/skills/review-pr-diff/SKILL.md` · `../../cicd_aios/.claude/rules/review-discipline.md` · the library of our patterns, `../../cicd_aios/.claude/rules/our-patterns.md` and every `pattern-*.md` beside it |
 | the run's checkout and its hand-off | `../../.github/workflows/review.yml` whole: the payload and `BASE_REF`, the checkout at the head with `fetch-depth: 0`, the model probe, the run and its retry, the late review's close, the hand-off to the queue |
-| who reads a review's body | `../../patterns.py` (`new_patterns`, `harvest`) and its callers `../../merge_queue.py` (`harvest_patterns`) and `../../outage.py` (`close_late`) · `../../sweep.py` (`verdict_of`, `last_verdict`) · `../../merge_queue.py` (`fresh`, `changed_since`, `dispatch_review`, `run`'s re-reviews at the same tip) · `../../outage.py` (`late_review`, `close_late`) · `../../pr_watch.py` (`snap_of`, `needs_action`, `line`, `watch`) |
+| who reads a review's body | `../../patterns.py` (`new_patterns`, `unread_patterns`, `harvest`, and `merged_review_body`, its command line's reader of the merged tip's review) and its callers `../../merge_queue.py` (`harvest_patterns`) and `../../outage.py` (`close_late`) · `../../sweep.py` (`verdict_of`, `last_verdict`) · `../../merge_queue.py` (`fresh`, `changed_since`, `dispatch_review`, `run`'s re-reviews at the same tip) · `../../outage.py` (`late_review`, `close_late`) · `../../pr_watch.py` (`snap_of`, `needs_action`, `line`, `watch`) |
 | the session's side | the rule `top-level-session-worktree` THE GIT LOOP points 2 and 5 |
 | the tests | `../../tests/test_ci_agent.py` · `test_pr_watch.py` · `test_merge_queue.py` · `test_sweep.py` · `test_outage.py` · `test_patterns.py` |
 
@@ -30,7 +30,8 @@ design is `../../DESIGN.md` §2 · §4 · §11
   line, the incremental diff command, which tip is prior
 - every reader of the verdict reads it the same way (`ci_agent._verdict`, `_agrees`, `sweep.verdict_of`): a CLEAN verdict
   under a standing BLOCKING line is BLOCKING
-- every copy of a finding mark carries the same text (`ci_agent.BLOCKING_MARK` · `OWED_MARK` · `FIXED_MARK`,
+- every copy of a finding mark carries the same text (`ci_agent.NEW_PATTERN_MARK` · `sweep.NEW_PATTERN_MARK`, held
+  equal by a test; `ci_agent.BLOCKING_MARK` · `OWED_MARK` · `FIXED_MARK`,
   `sweep.BLOCKING_MARK` · `OWED_MARK`, `pr_watch.OWED_MARK`)
 - every way a review is dispatched is read against `last_reviewed`: a ready or pushed tip, the sweep's dispatch, the
   queue's re-review at the same tip, the retry of a run without its result, the late review
@@ -52,8 +53,8 @@ design is `../../DESIGN.md` §2 · §4 · §11
    last line is `VERDICT: BLOCKING` when a BLOCKING line stands, else `VERDICT: CLEAN`.
 4. The run's result is checked on GitHub: a review on the exact tip, posted since the run began, its lines agreeing with
    its verdict, and no finding of the last review carried unchecked — no BLOCKING line word for word one it blocked on,
-   no `still:` quote the file at this tip lacks (`carried_unchecked`); anything else is no result, and the run tries once
-   more.
+   no `still:` quote the file at this tip lacks within three lines of the line cited, every finding it blocked on that
+   the prompt showed answered by a FIXED line or a `still:` line (`carried_unchecked`); anything else is no result, and the run tries once more.
 5. The queue merges a fresh CLEAN verdict; the sweep reads the verdict; the late review posts the same lines as a comment
    on a merged pull request, and `close_late` opens Fix owed (BLOCKING) or Owed findings (OWED alone) holding them.
 6. The PR watch exits BLOCKING on a BLOCKING tip, names the tip's OWED count on every line, and on MERGED says to record
@@ -70,7 +71,7 @@ design is `../../DESIGN.md` §2 · §4 · §11
 | the readers of the verdict | `tests/test_sweep.py` · `test_merge_queue.py` · `test_outage.py` on bodies carrying finding lines | each reads the verdict the lines agree with |
 | the PR watch | `tests/test_pr_watch.py` | OWED named on every line and recorded after MERGED, never an exit; the expected tip waited for, a tip past it PUSHED, one never seen TIP-UNSEEN |
 | the session's record | the board an OWED line names, after the session acts on MERGED | a row per finding, in the board's own shape — never a note |
-| every suite | the five suites, run bare and read | every case passes; each guard removed fails its case |
+| every suite | the six suites, run bare and read | every case passes; each guard removed fails its case |
 
 NOT:[let a finding block a pull request its own change did not add or make worse · review a new tip whole when a usable
 reviewed ancestor exists and no one sent the tip back · read on from a tip when the default branch was merged in since ·

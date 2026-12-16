@@ -56,6 +56,8 @@ BLOCKING_MARK = "- BLOCKING"
 OWED_MARK = "- OWED"
 FIXED_MARK = "- FIXED"   # a finding the last review blocked on, fixed since: never written with the BLOCKING mark
 STILL_MARK = "still:"    # a finding the last review blocked on and this tip keeps: the cited line as it reads at this tip
+NEW_PATTERN_MARK = "- NEW PATTERN:"   # a pattern the library lacks, never blocking, harvested when the PR merges (§11)
+NEW_PATTERN_SHAPE = (f"{NEW_PATTERN_MARK} <where> — <NAME> — <the thing it is for> — <its implementation>")
 # the findings an earlier review blocked on, carried into the review of the next tip, are cut to this many characters
 PRIOR_FINDINGS_MAX = 6000
 
@@ -85,7 +87,9 @@ def _review_prompt(repo, gh_repo, pr, base, head, prior=None):
             f"review blocked on, reading the file it cites at this tip: fixed ⇒ one line `{FIXED_MARK}: <path:line> — "
             f"<what fixed it>`; not fixed ⇒ one line `{BLOCKING_MARK}: <path:line> — {STILL_MARK} `<the cited line as it "
             f"reads at this tip>` — <failure>`, its path and line where the defect stands now. A line copied word for "
-            f"word from that review, or one whose quoted line is not at this tip, makes the review no result. The "
+            f"word from that review, one whose quoted line the file at this tip holds nowhere within three lines of the "
+            f"line cited, or a finding that review blocked on left out, neither FIXED nor written again, makes the "
+            f"review no result. The "
             f"findings it blocked on:\n{blocked_findings(prior)}\n"
         )
     return (
@@ -105,7 +109,7 @@ def _review_prompt(repo, gh_repo, pr, base, head, prior=None):
 OUR_PATTERNS = ("first follow your our-patterns rule: when the change can add or use a pattern, read the DESIGN.md of "
                 "each project it touches before anything else; name every pattern the change adds; for each, when we already "
                 "have a pattern for that thing and the design states no reason not to use it, the finding is: this is wrong "
-                "and should be using pattern X; when we have none, harvest it as a - NEW PATTERN: line; then ")
+                f"and should be using pattern X; when we have none, harvest it as one line, {NEW_PATTERN_SHAPE}; then ")
 
 
 def _late_review_prompt(gh_repo, pr):
@@ -268,7 +272,10 @@ def carried_unchecked(body, prior, read_lines):
     """Each BLOCKING line of this review that carries a finding of the review it reads on from without checking it at
     this tip: one word for word a BLOCKING line that review blocked on, and one saying its cited line `still` reads a
     quoted text that the file at this tip (`read_lines(path)`, its lines or None) holds nowhere within three lines of
-    the line cited. A review of a first tip, or after a CLEAN one, carries nothing."""
+    the line cited; and the findings that review blocked on which this review leaves out: of those the prompt showed
+    (`blocked_findings`), as many as this review does not answer, each answer a FIXED line or a BLOCKING line written again
+    with `still:`, wherever the defect now stands, since a finding dropped unchecked is carried as surely as one copied.
+    A review of a first tip, or after a CLEAN one, carries nothing."""
     if not prior or prior.get("verdict") != "VERDICT: BLOCKING":
         return []
     blocked = {l.strip() for l in (prior.get("body") or "").splitlines() if l.strip().startswith(BLOCKING_MARK)}
@@ -285,6 +292,12 @@ def carried_unchecked(body, prior, read_lines):
             lo, hi = int(m.group(2)), int(m.group(3) or m.group(2))
             if not any(m.group(4).strip() in x for x in lines[max(0, lo - 4):hi + 3]):
                 out.append(f"its quoted line is not at this tip: {line}")
+    shown = [l for l in blocked_findings(prior).splitlines() if l.strip().startswith(BLOCKING_MARK)]
+    answered = sum(1 for l in (x.strip() for x in (body or "").splitlines())
+                   if l.startswith(FIXED_MARK) or (l.startswith(BLOCKING_MARK) and STILL_MARK in l))
+    if answered < len(shown):
+        out.append(f"{len(shown) - answered} of the {len(shown)} findings the last review blocked on left out, neither "
+                   f"FIXED nor written again with `{STILL_MARK}`")
     return out
 
 
