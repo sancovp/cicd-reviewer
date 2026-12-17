@@ -111,7 +111,12 @@ account's billing, be the CI by §5); it reads those runs beside the reviews bec
 watch reading the reviews alone waited on it until its cap. It also exits when the trigger's run at the tip has sat queued twenty minutes with no job
 started and no verdict is on the tip (REVIEW-STALLED): GitHub stalls a run in the trigger's concurrency group this way
 and answers a cancel that it is completed, so no review comes from it; marking the pull request draft, then ready, starts
-a fresh run. Every line it prints names how many OWED findings (§11) the newest verdict on the tip carries, and MERGED's
+a fresh run. And it exits when a ready pull request, in a repository that holds the review trigger, has no verdict and
+no run of the trigger at its tip for twenty polls (REVIEW-MISSING), a run that ended `skipped` counting as none, since
+the trigger skips a draft's job and dispatches nothing: GitHub started none — a push made while it was a draft is
+skipped, and marking it ready can start none — so no review is coming, and marking it draft, then ready, starts
+one; a draft, a repository without the trigger, whose pull requests the sweep reviews, and a run appearing at the tip
+each keep it waiting. Every line it prints names how many OWED findings (§11) the newest verdict on the tip carries, and MERGED's
 line says to record each as a row on the board of the project it names, as work on the default branch. OWED findings are
 never an exit of their own: a CLEAN verdict merges at once, so a push to carry them would race the merge, and a watch
 started again on the same tip would stop on them again. With `--expect-head` it judges nothing about the pull request — a
@@ -122,7 +127,7 @@ landed, so the wait never hides the pull request for hours. It checks before it 
 of those states exits at once. A CLEAN verdict and a
 mergeable state of UNKNOWN are not actions (the queue moves a CLEAN pull request; UNKNOWN is GitHub computing). It
 never runs past `--max-hours` (default 4): it exits TIMEOUT saying where the pull request stands. Exit codes: 0 done ·
-2 act (REVIEW-STALLED and TIP-UNSEEN among them) · 3 timeout · 4 merged at another tip · 5 gh down.
+2 act (REVIEW-STALLED, REVIEW-MISSING and TIP-UNSEEN among them) · 3 timeout · 4 merged at another tip · 5 gh down.
 
 **While GitHub Actions starts no job** (a review job that fails in seconds with no steps, its annotation naming the
 account's payments or spending limit — the PR watch exits REVIEW-FAILED on it), nothing above moves a pull request: the
@@ -401,6 +406,7 @@ The HealthWorld box's model is the board's OPEN, the box off until then. This di
 | sessions waited on hand-written loops: one baselined CONFLICTING and looped four hours (#1561), one started after its merge and ran all night (#1599), one had to be patched to keep going past CLEAN (#1566) — each a deploy or a fix hours late | the PR watch (`pr_watch.py`): checks before it waits, exits on every state the session must act on, never past its cap; a test per failure |
 | the first attempt of the review trigger's run at a pull request's tip failed before any job started (#2435), so no review came, and the PR watch, reading only the reviews, waited toward its cap — as every watch did while Actions refused jobs for billing | the PR watch reads every trigger run at the tip and exits REVIEW-FAILED when none succeeded or still runs and the last failed (a cancelled run is the trigger superseding itself, never a failure) while no verdict is on the tip; its tests fail with either half of the guard removed |
 | #2497's two review-trigger runs sat queued four hours with no job while later pull requests' runs completed; GitHub answered a cancel of either that it was completed, and the PR watch, reading a queued run as a review still coming, waited to its cap | the watch exits REVIEW-STALLED once the trigger's run at the tip has sat queued twenty minutes with no verdict on the tip, naming the re-trigger (draft, then ready); a test of each half fails with it removed |
+| #3159 was pushed while a draft, so its trigger run skipped, then marked ready, and GitHub started no run; the PR watch, finding no run at the tip, read nothing to act on and waited toward its cap | the watch exits REVIEW-MISSING once a ready pull request in a repository with the trigger has no verdict and no trigger run at its tip for twenty polls, naming the re-trigger; a test of each guard fails with it removed |
 | every push to a PR re-reviewed half-finished work | reviews only for ready PRs; drafts fire nothing |
 | a test JobWorld box's heartbeat, left on, spent the whole MiniMax plan the reviewer runs on, and no pull request from any session could merge for days | no box holds the key between proofs, and a proof runs with the box's loop off (§10); the model's check marks a tip UNREVIEWED and the queue merges it on its own workflows' checks, the review after the merge (§2) |
 | the first queue built to merge UNREVIEWED pull requests counted every check, and Cloudflare's preview build of the business site fails on every pull request in the canonical home, so it would have merged none | the queue counts only the checks the repository's own workflows run (§5); a test pins Cloudflare's own shape, and fails with the guard removed |

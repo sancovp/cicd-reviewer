@@ -40,6 +40,7 @@ real pull request) → **LIVE** (what every pull request goes through). `●` = 
 | the PR watch — a session waits through `pr_watch.py`, which exits on every state it must act on | [§2](../../DESIGN.md) | ● | ● | ● | |
 | the PR watch reads the review trigger's runs at the tip — none succeeded or running, the last failed, no verdict on the tip: it exits REVIEW-FAILED | [§2](../../DESIGN.md) · [§12](../../DESIGN.md) | ● | ● | | |
 | the PR watch reads a trigger run stalled in the queue — twenty minutes queued, no verdict on the tip: it exits REVIEW-STALLED naming the re-trigger | [§2](../../DESIGN.md) · [§12](../../DESIGN.md) | ● | ● | | |
+| the PR watch reads a ready pull request with no trigger run at its tip — twenty polls, no verdict, a repository holding the trigger: it exits REVIEW-MISSING naming the re-trigger | [§2](../../DESIGN.md) | ● | ● | | |
 | the review trigger in every active repo | [§8](../../DESIGN.md) | ● | | | |
 | the rule harvest moved here, its rule pull requests drafts | [§9](../../DESIGN.md) | ● | | | |
 | a cost meter — reviews and model spend per day | [§13](../../DESIGN.md) | ● | | | |
@@ -81,6 +82,8 @@ merged tip) → **FIXED** (a change answers it) → **MERGED** (that change on t
 | `ci_agent.py`'s matching lets a `still:` line answer any finding, so inside one file a `still:` line about an unrelated defect can stand for a finding dropped beside one fixed (review of #3210) | ● | | |
 | `DESIGN.md:350` §11 says a FIXED line for what was never blocked on answers none, and that a finding naming no path is answered by any answer; the code takes the second, so a pathless finding dropped is paid for by an unrelated FIXED line (review of #3210) | ● | ● | ● |
 | `22-seq-the-review.md:57`'s step 4 says a shown finding is answered by a FIXED line citing its file or a `still:` line, true only of a finding that names a path (review of #3210) | ● | ● | ● |
+| `CHANGELOG.md:668`'s first entry on REVIEW-MISSING, and `DESIGN.md:409` after it, say the old watch found no run at #3159's tip, where its one run there, skipped, was read as a review coming (review of #3213) | ● | | |
+| `CHANGELOG.md:691`'s entry says the reviews of #3213 misread the tip, where they read it as it stood and blocked because a skipped run counted as a run (review of #3213) | ● | | |
 
 ## THE VERSIONS
 

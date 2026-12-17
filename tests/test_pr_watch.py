@@ -228,6 +228,41 @@ def t_with_expect_head_the_old_tips_verdict_is_not_about_the_push():
     assert "05503cf112" in w.lines[-1] and "1bcf2abb2a" in w.lines[-1]
 
 
+def t_a_ready_pr_with_no_review_run_at_its_tip_exits_naming_the_re_trigger():
+    # #3159: a push made while it was a draft skipped its run, marking it ready started none, and the watch waited on
+    # nothing until its cap
+    ready = dict(pr(), hasTrigger=True, isDraft=False)
+    w = World(ready)
+    assert w.run(max_hours=4) == 2 and "REVIEW-MISSING" in w.lines[-1] and "gh pr ready 7 --undo" in w.lines[-1]
+    assert w.i == pw.MISSING_AFTER_POLLS, w.i                          # after the bounded wait, not at once
+    # a draft, a repository without the trigger, a run at the tip, a verdict on the tip: each keeps waiting
+    for quiet in (dict(ready, isDraft=True), dict(ready, hasTrigger=False), dict(ready, reviewRun=run(status="in_progress")),
+                  dict(ready, reviews=[{"commit": {"oid": "aaaa1111"}, "body": CLEAN, "submittedAt": "2026-10-11T01:00:00Z"}])):
+        w = World(quiet)
+        assert w.run(max_hours=1) == 3 and "TIMEOUT" in w.lines[-1], (quiet, w.lines[-1])
+    # a run appearing before the bound resets the count: the review is coming
+    w = World(*([ready] * (pw.MISSING_AFTER_POLLS - 1) + [dict(ready, reviewRun=run(status="queued"))] + [ready] * 5
+                + [dict(ready, state="MERGED")]))
+    assert w.run() == 0 and "MERGED" in w.lines[-1], w.lines[-1]
+    # the review of #3213: #3159's tip held the draft push's run, completed `skipped`, so a run was found and the guard
+    # never fired; a skipped run dispatches nothing and is no run
+    skipped = {"workflow_runs": [{"id": 49931462202, "name": pw.REVIEW_TRIGGER, "status": "completed",
+                                  "conclusion": "skipped", "created_at": "2026-12-16T23:26:13Z"}]}
+    assert pw.review_run("o/r", "38c6c9fdf4", lambda a: skipped) is None
+    w = World(dict(ready, reviewRun=pw.review_run("o/r", "38c6c9fdf4", lambda a: skipped)))
+    assert w.run() == 2 and "REVIEW-MISSING" in w.lines[-1], w.lines[-1]
+    # the same tip once marked draft then ready: run 49939291983 succeeded beside the skipped one, a review came, and
+    # the watch reads that run and keeps waiting for its verdict
+    both = {"workflow_runs": [{"id": 49939291983, "name": pw.REVIEW_TRIGGER, "status": "completed",
+                               "conclusion": "success", "created_at": "2026-12-17T00:13:52Z"}] + skipped["workflow_runs"]}
+    assert pw.review_run("o/r", "38c6c9fdf4", lambda a: both)["id"] == 49939291983
+    w = World(dict(ready, reviewRun=pw.review_run("o/r", "38c6c9fdf4", lambda a: both)))
+    assert w.run(max_hours=1) == 3 and "TIMEOUT" in w.lines[-1], w.lines[-1]
+    # has_trigger reads the repository's workflows by name
+    assert pw.has_trigger("o/r", lambda a: {"workflows": [{"name": pw.REVIEW_TRIGGER}]})
+    assert not pw.has_trigger("o/r", lambda a: {"workflows": [{"name": "something else"}]})
+
+
 def run_all():
     tests = [v for k, v in sorted(globals().items()) if k.startswith("t_")]
     passed = 0

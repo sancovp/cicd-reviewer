@@ -61,7 +61,8 @@ design is `../../DESIGN.md` §2 · §4 · §11
    on a merged pull request, and `close_late` opens Fix owed (BLOCKING) or Owed findings (OWED alone) holding them.
 6. The PR watch exits BLOCKING on a BLOCKING tip, names the tip's OWED count on every line, and on MERGED says to record
    each OWED finding as a row on the board of the project it names, as work on the default branch. With `--expect-head`
-   it judges nothing until GitHub shows that tip, exits PUSHED past it and TIP-UNSEEN after `EXPECT_WAIT_POLLS` polls.
+   it judges nothing until GitHub shows that tip, exits PUSHED past it and TIP-UNSEEN after `EXPECT_WAIT_POLLS` polls; a ready pull request with no verdict and no
+   trigger run at its tip, in a repository holding the trigger, exits REVIEW-MISSING after `MISSING_AFTER_POLLS` polls.
 
 ## THE PROOF (per store, before and after)
 
