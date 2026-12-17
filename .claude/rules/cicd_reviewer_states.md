@@ -76,8 +76,11 @@ merged tip) → **FIXED** (a change answers it) → **MERGED** (that change on t
 | `ci_agent.py:276`'s `carried_unchecked` reads only the new review's BLOCKING lines, so a finding the last review blocked on, dropped with no FIXED or `still:` line, counts as a result (review of #3200) | ● | ● | ● |
 | `CHANGELOG.md:578`'s entry naming its files leaves out `21-architecture-diagrams.md`, whose edge the same commit adds (review of #3201) | ● | ● | ● |
 | `22-seq-the-review.md:22`'s row of a review's readers names neither `unread_patterns` nor `merged_review_body` (review of #3201) | ● | ● | ● |
-| `ci_agent.py:295`'s left-out check counts answer lines, so an answer to a finding the last review never blocked on pays for one left out (review of #3202) | ● | | |
+| `ci_agent.py:295`'s left-out check counts answer lines, so an answer to a finding the last review never blocked on pays for one left out (review of #3202) | ● | ● | ● |
 | `CHANGELOG.md:617`'s entry says four mutants were run, #3202's description three (review of #3202) | ● | ● | ● |
+| `ci_agent.py`'s matching lets a `still:` line answer any finding, so inside one file a `still:` line about an unrelated defect can stand for a finding dropped beside one fixed (review of #3210) | ● | | |
+| `DESIGN.md:350` §11 says a FIXED line for what was never blocked on answers none, and that a finding naming no path is answered by any answer; the code takes the second, so a pathless finding dropped is paid for by an unrelated FIXED line (review of #3210) | ● | | |
+| `22-seq-the-review.md:57`'s step 4 says a shown finding is answered by a FIXED line citing its file or a `still:` line, true only of a finding that names a path (review of #3210) | ● | | |
 
 ## THE VERSIONS
 

@@ -283,6 +283,39 @@ def t_a_finding_carried_to_a_new_tip_is_checked_there_or_the_review_is_no_result
     assert 0 < len(seen) < 30
     answers = "\n".join(f"- FIXED: `f.py:{i}` — done" for i in range(1, len(seen) + 1))
     assert cu("y\n" + answers + "\nVERDICT: CLEAN", many, read) == [], "only the findings shown are asked for"
+    # the review of #3202: an answer to a finding the last review never blocked on paid for one left out
+    stray = "y\n- FIXED: `z.py:4` — something never blocked on\nVERDICT: CLEAN"
+    assert cu(stray, prior, read) and "left out" in cu(stray, prior, read)[0], "a FIXED line elsewhere answers nothing"
+    stray_two = "y\n- FIXED: `f.py:1` — a fixed\n- FIXED: `z.py:4` — never blocked on\nVERDICT: CLEAN"
+    assert cu(stray_two, two, read), "one of two answered, the other's place taken by a stray answer"
+    twice = "y\n- FIXED: `f.py:2` — guarded\n- FIXED: `f.py:2` — guarded again\nVERDICT: CLEAN"
+    assert cu(twice, two, read) == [], "two findings in one file, two answers citing it"
+    # the review of #3210: the order of the answers decided the count, and a finding naming two paths or none could
+    # never be answered
+    ab = dict(_rv("a", 1, "x\n- BLOCKING: `a.py:2` — a\n- BLOCKING: `b.py:2` — b\nVERDICT: BLOCKING"),
+              verdict="VERDICT: BLOCKING")
+    tip_ab = {"b.py": ["", "    return xs[0]", ""]}.get
+    still_first = ("y\n- BLOCKING: `b.py:2` — still: `return xs[0]` — a.py's defect, moved here\n"
+                   "- FIXED: `b.py:2` — b guarded\nVERDICT: BLOCKING")
+    fixed_first = ("y\n- FIXED: `b.py:2` — b guarded\n"
+                   "- BLOCKING: `b.py:2` — still: `return xs[0]` — a.py's defect, moved here\nVERDICT: BLOCKING")
+    assert cu(still_first, ab, tip_ab) == [] and cu(fixed_first, ab, tip_ab) == [], "either order, both answered"
+    tip_c = {"c.py": ["", "    return xs[0]", ""]}.get
+    moved_first = ("y\n- BLOCKING: `c.py:2` — still: `return xs[0]` — b.py's defect, moved here\n"
+                   "- FIXED: `a.py:2` — a guarded\nVERDICT: BLOCKING")
+    assert cu(moved_first, ab, tip_c) == [], "the moved line written first leaves a.py to the FIXED line that needs it"
+    both = dict(_rv("a", 1, "x\n- BLOCKING: `a.py:2` and `b.py:2` — both crash on []\nVERDICT: BLOCKING"),
+                verdict="VERDICT: BLOCKING")
+    assert cu("y\n- FIXED: `b.py:2` — guarded\nVERDICT: CLEAN", both, read) == [], "a finding of two paths, by its second"
+    unpathed = dict(_rv("a", 1, "x\n- BLOCKING: the PR body contradicts its own diff\nVERDICT: BLOCKING"),
+                    verdict="VERDICT: BLOCKING")
+    assert cu("y\n- FIXED: `PR.md:1` — the body rewritten\nVERDICT: CLEAN", unpathed, read) == [], "a finding of no path"
+    assert cu("y\nVERDICT: CLEAN", unpathed, read), "and left out when nothing answers it"
+    # a `still:` line citing no line has no quote read at this tip, and answers nothing
+    unread = "y\n- BLOCKING: `g.py` — still: `nowhere` — moved here\nVERDICT: BLOCKING"
+    assert cu(unread, prior, read) and "left out" in cu(unread, prior, read)[-1], cu(unread, prior, read)
+    unquoted = "y\n- BLOCKING: `g.py:9` — still: nowhere quoted — moved here\nVERDICT: BLOCKING"
+    assert cu(unquoted, prior, read) and "left out" in cu(unquoted, prior, read)[-1], cu(unquoted, prior, read)
     src = open(_CI_AGENT).read()
     assert "if not result_exists(mode, text, gh_repo, started, prior, repo):" in src
     assert "return _review_landed(gh_repo, os.environ.get(\"PR_NUMBER\", \"\"), started, prior, repo)" in src

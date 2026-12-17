@@ -344,7 +344,10 @@ The HealthWorld box's model is the board's OPEN, the box off until then. This di
   `- BLOCKING: <path:line> — still: <the cited line as it reads at this tip> — …`, and the run counts as no result a
   BLOCKING line word for word one the last review blocked on, one whose quoted line the file at this tip holds nowhere
   within three lines of the line cited, or a review answering fewer of the findings the last review blocked on, as its prompt showed them, than it
-  was shown, each answer a FIXED line or a BLOCKING line written again with `still:` (`ci_agent.carried_unchecked`), so
+  was shown, each answer a FIXED line citing the file its finding cited, or a BLOCKING line written again with `still:`,
+  its quote read at this tip wherever the defect now stands, one answer to one finding and counted as a maximum
+  matching, so the order of the lines never decides it (`ci_agent.carried_unchecked`); a FIXED line for something the
+  last review never blocked on answers none of them, a finding naming no path is answered by any answer, and so
   the reviewer's run never takes as its result a verdict its tip does not earn, and tries again. A review of a new tip
   reads only what changed since the last reviewed tip, together with the findings that review blocked on, so a fix opens
   no fresh review of the whole PR (`ci_agent.prior_tip`: the newest verdict on another tip that is an ancestor of this

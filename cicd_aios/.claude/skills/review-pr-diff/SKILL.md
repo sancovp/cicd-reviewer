@@ -60,7 +60,7 @@ review ending in its verdict line is on the pull request. Read everything you ne
    Then **find real findings** per the `review-discipline` rule: correctness → security → broken contracts. Each finding =
    `path:line` + the concrete failure (input → wrong output/crash). Drop anything you can't trace to an exact symptom.
    Then class each one BLOCKING or OWED, as above. On a new tip, check each finding the last review blocked on by
-   reading the file it cites at this tip: fixed ⇒ a `- FIXED:` line; not fixed ⇒ a `- BLOCKING:` line written again at
+   reading the file it cites at this tip: fixed ⇒ a `- FIXED:` line citing the file the finding cited; not fixed ⇒ a `- BLOCKING:` line written again at
    this tip, its `path:line` where the defect stands now and the cited line quoted as it reads there, after `still:`.
    Never copy a line from the last review: a BLOCKING line word for word the same as one it blocked on, one whose
    quoted line the file at this tip holds nowhere within three lines of the line cited, or a finding the last review

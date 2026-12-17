@@ -85,7 +85,7 @@ def _review_prompt(repo, gh_repo, pr, base, head, prior=None):
             f"came in since it, so every line of that diff is the pull request's own. Do not review the rest of the pull "
             f"request again: a defect you see outside what changed is OWED, never BLOCKING. Check every finding that "
             f"review blocked on, reading the file it cites at this tip: fixed ⇒ one line `{FIXED_MARK}: <path:line> — "
-            f"<what fixed it>`; not fixed ⇒ one line `{BLOCKING_MARK}: <path:line> — {STILL_MARK} `<the cited line as it "
+            f"<what fixed it>`, its path the one the finding cited; not fixed ⇒ one line `{BLOCKING_MARK}: <path:line> — {STILL_MARK} `<the cited line as it "
             f"reads at this tip>` — <failure>`, its path and line where the defect stands now. A line copied word for "
             f"word from that review, one whose quoted line the file at this tip holds nowhere within three lines of the "
             f"line cited, or a finding that review blocked on left out, neither FIXED nor written again, makes the "
@@ -273,8 +273,11 @@ def carried_unchecked(body, prior, read_lines):
     this tip: one word for word a BLOCKING line that review blocked on, and one saying its cited line `still` reads a
     quoted text that the file at this tip (`read_lines(path)`, its lines or None) holds nowhere within three lines of
     the line cited; and the findings that review blocked on which this review leaves out: of those the prompt showed
-    (`blocked_findings`), as many as this review does not answer, each answer a FIXED line or a BLOCKING line written again
-    with `still:`, wherever the defect now stands, since a finding dropped unchecked is carried as surely as one copied.
+    (`blocked_findings`), as many as this review does not answer, since a finding dropped unchecked is carried as surely
+    as one copied. An answer is a FIXED line or a BLOCKING line written again with `still:`, one answer to one finding,
+    counted as a maximum matching so the order of the lines never decides it: a `still:` line whose quote is read at this
+    tip (`_CARRIED`) answers any finding, wherever the defect now stands; a FIXED line answers a finding that names the
+    path it cites, or one that names no path, a fix being said where its finding stood.
     A review of a first tip, or after a CLEAN one, carries nothing."""
     if not prior or prior.get("verdict") != "VERDICT: BLOCKING":
         return []
@@ -292,13 +295,53 @@ def carried_unchecked(body, prior, read_lines):
             lo, hi = int(m.group(2)), int(m.group(3) or m.group(2))
             if not any(m.group(4).strip() in x for x in lines[max(0, lo - 4):hi + 3]):
                 out.append(f"its quoted line is not at this tip: {line}")
-    shown = [l for l in blocked_findings(prior).splitlines() if l.strip().startswith(BLOCKING_MARK)]
-    answered = sum(1 for l in (x.strip() for x in (body or "").splitlines())
-                   if l.startswith(FIXED_MARK) or (l.startswith(BLOCKING_MARK) and STILL_MARK in l))
-    if answered < len(shown):
-        out.append(f"{len(shown) - answered} of the {len(shown)} findings the last review blocked on left out, neither "
+    shown = [_cited_files(l) for l in blocked_findings(prior).splitlines() if l.strip().startswith(BLOCKING_MARK)]
+    answers = []
+    for l in (x.strip() for x in (body or "").splitlines()):
+        if l.startswith(FIXED_MARK):
+            answers.append((False, _cited_files(l)[:1]))
+        elif l.startswith(BLOCKING_MARK) and STILL_MARK in l:
+            m = _CARRIED.match(l)
+            answers.append((True, [m.group(1)] if m else []))
+    left = len(shown) - _answered(answers, shown)
+    if left:
+        out.append(f"{left} of the {len(shown)} findings the last review blocked on left out, neither "
                    f"FIXED nor written again with `{STILL_MARK}`")
     return out
+
+
+def _can_answer(answer, finding):
+    """Whether one answer can answer one shown finding: a `still:` line whose quote is read at this tip answers any,
+    wherever the defect now stands; a FIXED line answers one that names the path it cites, or one that names no path."""
+    still, files = answer
+    if still:
+        return bool(files)
+    return bool(files) and (not finding or files[0] in finding)
+
+
+def _answered(answers, shown):
+    """How many of the shown findings the answers answer at once, one answer each: a maximum matching between them, so
+    the count never depends on the order the review wrote its lines in."""
+    owner = [None] * len(shown)
+
+    def take(a, seen):
+        for f in range(len(shown)):
+            if f not in seen and _can_answer(answers[a], shown[f]):
+                seen.add(f)
+                if owner[f] is None or take(owner[f], seen):
+                    owner[f] = a
+                    return True
+        return False
+
+    return sum(1 for a in range(len(answers)) if take(a, set()))
+
+
+_CITED_PATH = re.compile(r"`?([^`\s:—]+):\d+")
+
+
+def _cited_files(line):
+    """Every file a finding line cites as `<path>:<line>`, in order; empty when it cites none."""
+    return _CITED_PATH.findall(line.strip())
 
 
 def verdict_posted(reviews, head_sha, since_iso, unchecked=None):
