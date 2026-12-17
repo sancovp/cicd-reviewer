@@ -278,9 +278,27 @@ def t_a_finding_carried_to_a_new_tip_is_checked_there_or_the_review_is_no_result
     tip_g = {"g.py": ["", "", "", "", "", "", "", "", "    return xs[0]"]}.get
     elsewhere = "y\n- BLOCKING: `g.py:9` — still: `return xs[0]` — crash on [] — was `f.py:2`\nVERDICT: BLOCKING"
     assert cu(elsewhere, prior, tip_g) == [], "a defect moved to another file, named where it stood"
+    for worded in ("— crash on [], was `f.py:2`", "— crash on []; was `f.py:2`", "— the crash on [] was `f.py:2`",
+                   "— crash on [] (was f.py:2)"):              # the review of #3216: `was` worded as the prompt words it
+        moved_w = f"y\n- BLOCKING: `g.py:9` — still: `return xs[0]` {worded}\nVERDICT: BLOCKING"
+        assert cu(moved_w, prior, tip_g) == [], (worded, cu(moved_w, prior, tip_g))
+    # the review of #3216's second tip: a moved path holding a parenthesis read as none
+    dash = "app/(dashboard)/dashboard/page.tsx"
+    paren = dict(_rv("a", 1, f"x\n- BLOCKING: `{dash}:5` — crash on []\nVERDICT: BLOCKING"), verdict="VERDICT: BLOCKING")
+    moved_p = (f"y\n- BLOCKING: `app/(dashboard)/dashboard/activity/page.tsx:9` — still: `return xs[0]` — crash on [] — "
+               f"was `{dash}:5`\nVERDICT: BLOCKING")
+    tip_p = {"app/(dashboard)/dashboard/activity/page.tsx": ["", "", "", "", "", "", "", "", "    return xs[0]"]}.get
+    assert cu(moved_p, paren, tip_p) == [], cu(moved_p, paren, tip_p)
     # the review of #3210: a `still:` line answered any finding, so one about a defect elsewhere paid for one dropped
     unrelated = "y\n- BLOCKING: `g.py:9` — still: `return xs[0]` — another defect\nVERDICT: BLOCKING"
     assert cu(unrelated, prior, tip_g) and "left out" in cu(unrelated, prior, tip_g)[-1], cu(unrelated, prior, tip_g)
+    # the review of #3215: a `still:` line's prose naming a dropped finding's path paid for it
+    tip_a = {"a.py": ["    return xs[0]", ""]}.get
+    named = ("y\n- FIXED: `a.py:1` — a guarded\n- BLOCKING: `a.py:1` — still: `return xs[0]` — A's other defect, "
+             "unlike b.py:2's\nVERDICT: BLOCKING")
+    ab1 = dict(_rv("a", 1, "x\n- BLOCKING: `a.py:1` — a\n- BLOCKING: `b.py:2` — b\nVERDICT: BLOCKING"),
+               verdict="VERDICT: BLOCKING")
+    assert cu(named, ab1, tip_a) and "left out" in cu(named, ab1, tip_a)[-1], cu(named, ab1, tip_a)
     many = dict(_rv("a", 1, "x\n" + "\n".join(f"- BLOCKING: `f.py:{i}` — " + "w" * 300 for i in range(1, 31))
                     + "\nVERDICT: BLOCKING"), verdict="VERDICT: BLOCKING")
     seen = [l for l in ci_agent.blocked_findings(many).splitlines() if l.startswith(ci_agent.BLOCKING_MARK)]

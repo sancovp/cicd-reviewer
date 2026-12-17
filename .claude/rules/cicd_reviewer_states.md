@@ -84,7 +84,7 @@ merged tip) → **FIXED** (a change answers it) → **MERGED** (that change on t
 | `22-seq-the-review.md:57`'s step 4 says a shown finding is answered by a FIXED line citing its file or a `still:` line, true only of a finding that names a path (review of #3210) | ● | ● | ● |
 | `CHANGELOG.md:668`'s first entry on REVIEW-MISSING, and `DESIGN.md:409` after it, say the old watch found no run at #3159's tip, where its one run there, skipped, was read as a review coming (review of #3213) | ● | ● | ● |
 | `CHANGELOG.md:691`'s entry says the reviews of #3213 misread the tip, where they read it as it stood and blocked because a skipped run counted as a run (review of #3213) | ● | ● | ● |
-| `ci_agent.py:307` reads every `path:line` a `still:` line holds, so one whose prose names a dropped finding's path still answers it, where DESIGN §11 says its own path or the one after `was` (review of #3215) | ● | | |
+| `ci_agent.py:307` reads every `path:line` a `still:` line holds, so one whose prose names a dropped finding's path still answers it, where DESIGN §11 says its own path or the one after `was` (review of #3215) | ● | ● | ● |
 | inside one file, which finding a `still:` line answers is the reviewer's judgment, held by no code, so a line about an unrelated defect there can stand for one dropped beside one fixed (review of #3215) | ● | | |
 
 ## THE VERSIONS

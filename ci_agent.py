@@ -277,7 +277,7 @@ def carried_unchecked(body, prior, read_lines):
     (`blocked_findings`), as many as this review does not answer, since a finding dropped unchecked is carried as surely
     as one copied. An answer is a FIXED line or a BLOCKING line written again with `still:`, one answer to one finding,
     counted as a maximum matching so the order of the lines never decides it: a `still:` line whose quote is read at this
-    tip (`_CARRIED`) answers a finding that names a path the line cites, its own or the one after `was` when the defect
+    tip (`_CARRIED`) answers a finding that names the path it stands at or the one it names after `was` when the defect
     moved to another file; a FIXED line answers a finding that names the path it cites; either answers a finding that
     names no path. Which of two findings in one file a line answers is the reviewer's judgment, read by the next review.
     A review of a first tip, or after a CLEAN one, carries nothing."""
@@ -304,7 +304,7 @@ def carried_unchecked(body, prior, read_lines):
             answers.append((False, _cited_files(l)[:1]))
         elif l.startswith(BLOCKING_MARK) and STILL_MARK in l:
             m = _CARRIED.match(l)
-            answers.append((True, _cited_files(l) if m else []))
+            answers.append((True, [m.group(1)] + _WAS.findall(l) if m else []))
     left = len(shown) - _answered(answers, shown)
     if left:
         out.append(f"{left} of the {len(shown)} findings the last review blocked on left out, neither "
@@ -338,6 +338,7 @@ def _answered(answers, shown):
 
 
 _CITED_PATH = re.compile(r"`?([^`\s:—]+):\d+")
+_WAS = re.compile(r"\bwas\s+`?([^`\s:—]+):\d+")          # a `still:` line's own word for where its finding stood
 
 
 def _cited_files(line):
