@@ -79,11 +79,13 @@ merged tip) → **FIXED** (a change answers it) → **MERGED** (that change on t
 | `22-seq-the-review.md:22`'s row of a review's readers names neither `unread_patterns` nor `merged_review_body` (review of #3201) | ● | ● | ● |
 | `ci_agent.py:295`'s left-out check counts answer lines, so an answer to a finding the last review never blocked on pays for one left out (review of #3202) | ● | ● | ● |
 | `CHANGELOG.md:617`'s entry says four mutants were run, #3202's description three (review of #3202) | ● | ● | ● |
-| `ci_agent.py`'s matching lets a `still:` line answer any finding, so inside one file a `still:` line about an unrelated defect can stand for a finding dropped beside one fixed (review of #3210) | ● | ● | |
+| `ci_agent.py`'s matching lets a `still:` line answer any finding, so inside one file a `still:` line about an unrelated defect can stand for a finding dropped beside one fixed (review of #3210) | ● | ● | ● |
 | `DESIGN.md:350` §11 says a FIXED line for what was never blocked on answers none, and that a finding naming no path is answered by any answer; the code takes the second, so a pathless finding dropped is paid for by an unrelated FIXED line (review of #3210) | ● | ● | ● |
 | `22-seq-the-review.md:57`'s step 4 says a shown finding is answered by a FIXED line citing its file or a `still:` line, true only of a finding that names a path (review of #3210) | ● | ● | ● |
-| `CHANGELOG.md:668`'s first entry on REVIEW-MISSING, and `DESIGN.md:409` after it, say the old watch found no run at #3159's tip, where its one run there, skipped, was read as a review coming (review of #3213) | ● | ● | |
-| `CHANGELOG.md:691`'s entry says the reviews of #3213 misread the tip, where they read it as it stood and blocked because a skipped run counted as a run (review of #3213) | ● | ● | |
+| `CHANGELOG.md:668`'s first entry on REVIEW-MISSING, and `DESIGN.md:409` after it, say the old watch found no run at #3159's tip, where its one run there, skipped, was read as a review coming (review of #3213) | ● | ● | ● |
+| `CHANGELOG.md:691`'s entry says the reviews of #3213 misread the tip, where they read it as it stood and blocked because a skipped run counted as a run (review of #3213) | ● | ● | ● |
+| `ci_agent.py:307` reads every `path:line` a `still:` line holds, so one whose prose names a dropped finding's path still answers it, where DESIGN §11 says its own path or the one after `was` (review of #3215) | ● | | |
+| inside one file, which finding a `still:` line answers is the reviewer's judgment, held by no code, so a line about an unrelated defect there can stand for one dropped beside one fixed (review of #3215) | ● | | |
 
 ## THE VERSIONS
 
