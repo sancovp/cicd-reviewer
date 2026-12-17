@@ -61,7 +61,8 @@ review ending in its verdict line is on the pull request. Read everything you ne
    `path:line` + the concrete failure (input → wrong output/crash). Drop anything you can't trace to an exact symptom.
    Then class each one BLOCKING or OWED, as above. On a new tip, check each finding the last review blocked on by
    reading the file it cites at this tip: fixed ⇒ a `- FIXED:` line citing the file the finding cited; not fixed ⇒ a `- BLOCKING:` line written again at
-   this tip, its `path:line` where the defect stands now and the cited line quoted as it reads there, after `still:`.
+   this tip, its `path:line` where the defect stands now and the cited line quoted as it reads there, after `still:`;
+   a defect moved to another file adds `was <the path:line the finding cited>` after the failure.
    Never copy a line from the last review: a BLOCKING line word for word the same as one it blocked on, one whose
    quoted line the file at this tip holds nowhere within three lines of the line cited, or a finding the last review
    blocked on left out, neither FIXED nor written again, makes your review no result, and your run is tried again.

@@ -275,8 +275,12 @@ def t_a_finding_carried_to_a_new_tip_is_checked_there_or_the_review_is_no_result
                verdict="VERDICT: BLOCKING")
     assert cu("y\n- FIXED: `f.py:1` — a fixed\nVERDICT: CLEAN", two, read), "one of two answered, one left out"
     assert cu("y\n- FIXED: `f.py:1` — a fixed\n- FIXED: `f.py:2` — b fixed\nVERDICT: CLEAN", two, read) == []
-    elsewhere = "y\n- BLOCKING: `g.py:9` — still: `return xs[0]` — crash on []\nVERDICT: BLOCKING"
-    assert cu(elsewhere, prior, {"g.py": ["", "", "", "", "", "", "", "", "    return xs[0]"]}.get) == []
+    tip_g = {"g.py": ["", "", "", "", "", "", "", "", "    return xs[0]"]}.get
+    elsewhere = "y\n- BLOCKING: `g.py:9` — still: `return xs[0]` — crash on [] — was `f.py:2`\nVERDICT: BLOCKING"
+    assert cu(elsewhere, prior, tip_g) == [], "a defect moved to another file, named where it stood"
+    # the review of #3210: a `still:` line answered any finding, so one about a defect elsewhere paid for one dropped
+    unrelated = "y\n- BLOCKING: `g.py:9` — still: `return xs[0]` — another defect\nVERDICT: BLOCKING"
+    assert cu(unrelated, prior, tip_g) and "left out" in cu(unrelated, prior, tip_g)[-1], cu(unrelated, prior, tip_g)
     many = dict(_rv("a", 1, "x\n" + "\n".join(f"- BLOCKING: `f.py:{i}` — " + "w" * 300 for i in range(1, 31))
                     + "\nVERDICT: BLOCKING"), verdict="VERDICT: BLOCKING")
     seen = [l for l in ci_agent.blocked_findings(many).splitlines() if l.startswith(ci_agent.BLOCKING_MARK)]
@@ -295,13 +299,13 @@ def t_a_finding_carried_to_a_new_tip_is_checked_there_or_the_review_is_no_result
     ab = dict(_rv("a", 1, "x\n- BLOCKING: `a.py:2` — a\n- BLOCKING: `b.py:2` — b\nVERDICT: BLOCKING"),
               verdict="VERDICT: BLOCKING")
     tip_ab = {"b.py": ["", "    return xs[0]", ""]}.get
-    still_first = ("y\n- BLOCKING: `b.py:2` — still: `return xs[0]` — a.py's defect, moved here\n"
+    still_first = ("y\n- BLOCKING: `b.py:2` — still: `return xs[0]` — a.py's defect, moved here — was `a.py:2`\n"
                    "- FIXED: `b.py:2` — b guarded\nVERDICT: BLOCKING")
     fixed_first = ("y\n- FIXED: `b.py:2` — b guarded\n"
-                   "- BLOCKING: `b.py:2` — still: `return xs[0]` — a.py's defect, moved here\nVERDICT: BLOCKING")
+                   "- BLOCKING: `b.py:2` — still: `return xs[0]` — a.py's defect, moved here — was `a.py:2`\nVERDICT: BLOCKING")
     assert cu(still_first, ab, tip_ab) == [] and cu(fixed_first, ab, tip_ab) == [], "either order, both answered"
     tip_c = {"c.py": ["", "    return xs[0]", ""]}.get
-    moved_first = ("y\n- BLOCKING: `c.py:2` — still: `return xs[0]` — b.py's defect, moved here\n"
+    moved_first = ("y\n- BLOCKING: `c.py:2` — still: `return xs[0]` — b.py's defect, moved here — was `b.py:2`\n"
                    "- FIXED: `a.py:2` — a guarded\nVERDICT: BLOCKING")
     assert cu(moved_first, ab, tip_c) == [], "the moved line written first leaves a.py to the FIXED line that needs it"
     both = dict(_rv("a", 1, "x\n- BLOCKING: `a.py:2` and `b.py:2` — both crash on []\nVERDICT: BLOCKING"),

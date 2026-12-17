@@ -86,7 +86,8 @@ def _review_prompt(repo, gh_repo, pr, base, head, prior=None):
             f"request again: a defect you see outside what changed is OWED, never BLOCKING. Check every finding that "
             f"review blocked on, reading the file it cites at this tip: fixed ⇒ one line `{FIXED_MARK}: <path:line> — "
             f"<what fixed it>`, its path the one the finding cited; not fixed ⇒ one line `{BLOCKING_MARK}: <path:line> — {STILL_MARK} `<the cited line as it "
-            f"reads at this tip>` — <failure>`, its path and line where the defect stands now. A line copied word for "
+            f"reads at this tip>` — <failure>`, its path and line where the defect stands now, and, when the defect moved "
+            f"to another file, `was <the path:line it cited>` after the failure. A line copied word for "
             f"word from that review, one whose quoted line the file at this tip holds nowhere within three lines of the "
             f"line cited, or a finding that review blocked on left out, neither FIXED nor written again, makes the "
             f"review no result. The "
@@ -276,8 +277,9 @@ def carried_unchecked(body, prior, read_lines):
     (`blocked_findings`), as many as this review does not answer, since a finding dropped unchecked is carried as surely
     as one copied. An answer is a FIXED line or a BLOCKING line written again with `still:`, one answer to one finding,
     counted as a maximum matching so the order of the lines never decides it: a `still:` line whose quote is read at this
-    tip (`_CARRIED`) answers any finding, wherever the defect now stands; a FIXED line answers a finding that names the
-    path it cites, or one that names no path, a fix being said where its finding stood.
+    tip (`_CARRIED`) answers a finding that names a path the line cites, its own or the one after `was` when the defect
+    moved to another file; a FIXED line answers a finding that names the path it cites; either answers a finding that
+    names no path. Which of two findings in one file a line answers is the reviewer's judgment, read by the next review.
     A review of a first tip, or after a CLEAN one, carries nothing."""
     if not prior or prior.get("verdict") != "VERDICT: BLOCKING":
         return []
@@ -302,7 +304,7 @@ def carried_unchecked(body, prior, read_lines):
             answers.append((False, _cited_files(l)[:1]))
         elif l.startswith(BLOCKING_MARK) and STILL_MARK in l:
             m = _CARRIED.match(l)
-            answers.append((True, [m.group(1)] if m else []))
+            answers.append((True, _cited_files(l) if m else []))
     left = len(shown) - _answered(answers, shown)
     if left:
         out.append(f"{left} of the {len(shown)} findings the last review blocked on left out, neither "
@@ -311,12 +313,11 @@ def carried_unchecked(body, prior, read_lines):
 
 
 def _can_answer(answer, finding):
-    """Whether one answer can answer one shown finding: a `still:` line whose quote is read at this tip answers any,
-    wherever the defect now stands; a FIXED line answers one that names the path it cites, or one that names no path."""
+    """Whether one answer can answer one shown finding: a `still:` line whose quote is read at this tip answers one that
+    names a path it cites, its own or the one after `was`; a FIXED line one that names the path it cites; either one that
+    names no path."""
     still, files = answer
-    if still:
-        return bool(files)
-    return bool(files) and (not finding or files[0] in finding)
+    return bool(files) and (not finding or any(f in finding for f in (files if still else files[:1])))
 
 
 def _answered(answers, shown):

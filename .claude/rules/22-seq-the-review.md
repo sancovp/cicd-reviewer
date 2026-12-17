@@ -49,14 +49,16 @@ design is `../../DESIGN.md` §2 · §4 · §11
    branch in since, and one whose head cannot be read are read whole.
 3. Every finding is one line: `- BLOCKING:` when the pull request's own change adds it or makes it worse in what the pull
    request is for, `- OWED (<project folder>):` for every other, `- FIXED:` on a new tip for one blocked on before, and
-   one the new tip still holds written again, `- BLOCKING: <path:line> — still: <the cited line at this tip> — …`. The
+   one the new tip still holds written again, `- BLOCKING: <path:line> — still: <the cited line at this tip> — …`, with
+   `was <path:line>` after it when the defect moved to another file. The
    last line is `VERDICT: BLOCKING` when a BLOCKING line stands, else `VERDICT: CLEAN`.
 4. The run's result is checked on GitHub: a review on the exact tip, posted since the run began, its lines agreeing with
    its verdict, and no finding of the last review carried unchecked — no BLOCKING line word for word one it blocked on,
    no `still:` quote the file at this tip lacks within three lines of the line cited, every finding it blocked on that
    the prompt showed answered, one answer each, counted as a maximum matching (`carried_unchecked`): a `still:` line,
-   its quote read at this tip, answers any of them; a FIXED line one naming the path it cites, or one naming no path,
-   which any answer answers; anything else is no result, and the run tries once more.
+   its quote read at this tip, answers one naming a path it cites, its own or the one after `was` for a defect moved to
+   another file; a FIXED line one naming the path it cites; either one naming no path; anything else is no result, and
+   the run tries once more.
 5. The queue merges a fresh CLEAN verdict; the sweep reads the verdict; the late review posts the same lines as a comment
    on a merged pull request, and `close_late` opens Fix owed (BLOCKING) or Owed findings (OWED alone) holding them.
 6. The PR watch exits BLOCKING on a BLOCKING tip, names the tip's OWED count on every line, and on MERGED says to record
